@@ -18,19 +18,23 @@ export type LeadStatus = "new" | "contacted" | "closed";
 
 /** All gear categories available on the platform */
 export const CATEGORIES = [
-  "Camping & Tents",
-  "Beach & Water Sports",
-  "Skiing & Snowboarding",
-  "Hiking & Backpacking",
-  "Cycling",
-  "Baby & Kids Gear",
-  "Photography & Drones",
-  "Fishing",
-  "Golf",
-  "Coolers & Outdoor Cooking",
-  "Paddleboarding & Kayaking",
-  "RV & Car Camping",
+  "Family & Baby Gear",
+  "Beach & Outdoor Gear",
+  "Adventure & Travel Gear",
+  "Mobility & Accessibility",
+  "Comfort & Home Essentials",
+  "Events & Group Trips",
 ] as const;
+
+/** Category descriptions shown on the landing page */
+export const CATEGORY_DESCRIPTIONS: Record<(typeof CATEGORIES)[number], string> = {
+  "Family & Baby Gear": "Cribs, strollers, high chairs, toys, baby monitors",
+  "Beach & Outdoor Gear": "Beach chairs, umbrellas, wagons, coolers, paddleboards, kayaks",
+  "Adventure & Travel Gear": "Camping equipment, bikes, hiking packs, ski & snowboard gear",
+  "Mobility & Accessibility": "Wheelchairs, walkers, mobility scooters",
+  "Comfort & Home Essentials": "Fans, air purifiers, humidifiers, extra bedding",
+  "Events & Group Trips": "Lawn games, party equipment, group seating",
+};
 
 export type Category = (typeof CATEGORIES)[number];
 
