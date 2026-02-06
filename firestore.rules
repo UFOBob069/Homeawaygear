@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -- Providers --
+    // Anyone can read published providers (for search + storefront)
+    // Only the owner (matched by uid) can write
+    match /providers/{providerId} {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && request.resource.data.uid == request.auth.uid;
+      allow update: if request.auth != null
+                    && resource.data.uid == request.auth.uid;
+      allow delete: if false; // providers cannot self-delete in MVP
+    }
+
+    // -- Provider Items --
+    // Anyone can read items (shown on storefront)
+    // Only the item's provider owner can write
+    match /providerItems/{itemId} {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && isProviderOwner(request.resource.data.providerId);
+      allow update, delete: if request.auth != null
+                            && isProviderOwner(resource.data.providerId);
+    }
+
+    // -- Leads --
+    // Anyone can create a lead (customer quote request)
+    // Only the provider owner can read/update their leads
+    match /leads/{leadId} {
+      allow create: if true; // customers don't need auth to send a request
+      allow read, update: if request.auth != null
+                          && isProviderOwner(resource.data.providerId);
+      allow delete: if false;
+    }
+
+    // -- Subscriptions --
+    // Only readable by the provider owner; writes are server-side only (admin SDK)
+    match /subscriptions/{subId} {
+      allow read: if request.auth != null
+                  && isProviderOwner(resource.data.providerId);
+      allow write: if false; // only admin SDK (webhook handler)
+    }
+
+    // -- Helper function --
+    // Checks if the authenticated user owns the provider document
+    function isProviderOwner(providerId) {
+      return get(/databases/$(database)/documents/providers/$(providerId)).data.uid == request.auth.uid;
+    }
+  }
+}
