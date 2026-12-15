@@ -4,6 +4,7 @@ import { id, imageUrl, providerFor, route, RequestError } from "@/lib/api";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { CATEGORIES } from "@/types";
 import { limitFor } from "@/lib/plans";
+import { markCatalogChanged } from "@/lib/catalog";
 
 const date = z.union([z.literal(""), z.iso.date()]);
 const schema = z
@@ -47,6 +48,7 @@ export const POST = route(async (req) => {
         throw new RequestError("Listing not found.", 404);
       if (input.remove) {
         tx.delete(target);
+        if (host.get("published")) markCatalogChanged(tx);
         return { removed: true };
       }
     } else {
@@ -68,6 +70,7 @@ export const POST = route(async (req) => {
     const data = { ...input.item, providerId: provider.id, updatedAt: now };
     if (input.id) tx.update(target, data);
     else tx.create(target, { ...data, createdAt: now });
+    if (host.get("published")) markCatalogChanged(tx);
     return { id: target.id };
   });
 });

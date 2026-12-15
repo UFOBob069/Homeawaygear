@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { entitlement, getStripe, resourceId } from "@/lib/stripe";
 import { getAdminDb } from "@/lib/firebase-admin";
+import { markCatalogChanged } from "@/lib/catalog";
 
 const risks = [
   "charge.dispute.created",
@@ -140,6 +141,7 @@ export async function POST(req: Request) {
           subscriptionStatus: sub.status,
           updatedAt: FieldValue.serverTimestamp(),
         });
+        markCatalogChanged(tx);
       });
     }
     return new Response(null, { status: 200 });

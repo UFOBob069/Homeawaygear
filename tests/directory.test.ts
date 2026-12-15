@@ -75,8 +75,40 @@ test("only paid, correctly priced subscriptions publish", () => {
   for (const x of [
     sub(100),
     sub(500, "open"),
+    sub(500, "open", "past_due"),
     sub(500, "paid", "canceled"),
     sub(500, "paid", "active", "unknown"),
+    {
+      ...sub(),
+      pause_collection: { behavior: "void" as const, resumes_at: null },
+    },
+    { ...sub(), latest_invoice: null },
   ])
     assert.equal(entitlement(x).published, false);
+});
+
+test("Stripe signatures are checked before any database changes", async () => {
+  process.env.STRIPE_SECRET_KEY = "sk_test_local_fixture";
+  process.env.STRIPE_WEBHOOK_SECRET = "whsec_local_fixture";
+  const { POST } = await import("../src/app/api/stripe/webhook/route");
+  const { getStripe } = await import("../src/lib/stripe");
+  const payload = JSON.stringify({
+    type: "customer.created",
+    data: { object: {} },
+  });
+  const signature = getStripe().webhooks.generateTestHeaderString({
+    payload,
+    secret: process.env.STRIPE_WEBHOOK_SECRET,
+  });
+  const webhook = (body: string, header: string) =>
+    POST(
+      new Request("http://localhost/api/stripe/webhook", {
+        method: "POST",
+        headers: { "stripe-signature": header },
+        body,
+      }),
+    );
+  assert.equal((await webhook(payload, "")).status, 400);
+  assert.equal((await webhook(payload + " ", signature)).status, 400);
+  assert.equal((await webhook(payload, signature)).status, 200);
 });

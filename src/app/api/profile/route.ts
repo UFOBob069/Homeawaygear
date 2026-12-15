@@ -4,6 +4,7 @@ import { imageUrl, owner, route } from "@/lib/api";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { slugify } from "@/lib/utils";
 import { CATEGORIES } from "@/types";
+import { markCatalogChanged } from "@/lib/catalog";
 
 const schema = z
   .object({
@@ -65,7 +66,10 @@ export const POST = route(async (req) => {
         createdAt: now,
         updatedAt: now,
       });
-    } else tx.update(snap.docs[0].ref, { ...input, updatedAt: now });
+    } else {
+      tx.update(snap.docs[0].ref, { ...input, updatedAt: now });
+      if (snap.docs[0].get("published")) markCatalogChanged(tx);
+    }
     return { created: snap.empty };
   });
 });

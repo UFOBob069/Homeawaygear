@@ -2,6 +2,13 @@ import { getAdminDb, hasDatabase } from "./firebase-admin";
 import { active, limitFor } from "./plans";
 import { categorize, type Host, type Rental } from "./directory";
 import type { Provider, ProviderItem } from "@/types";
+import { catalogCache } from "./catalog-cache";
+import { FieldValue, type Transaction } from "firebase-admin/firestore";
+
+const version = () => getAdminDb().doc("directory/public");
+export function markCatalogChanged(tx: Transaction) {
+  tx.set(version(), { updatedAt: FieldValue.serverTimestamp() });
+}
 
 export function publicHost(p: Provider): Host {
   const area = p.serviceArea;
@@ -50,7 +57,16 @@ export function publicItems(provider: Provider, items: ProviderItem[]) {
       blockedTo: i.blockedTo,
     }));
 }
+const homeCatalog = catalogCache(() => loadCatalog());
 export async function catalog(slug?: string) {
+  if (slug || !hasDatabase) return loadCatalog(slug);
+  const { updateTime } = await version().get();
+  return homeCatalog(
+    updateTime ? updateTime.seconds + "." + updateTime.nanoseconds : "first",
+  );
+}
+
+async function loadCatalog(slug?: string) {
   let rentals: Rental[] = [],
     hosts: Host[] = [];
   let demo = process.env.DEMO_CATALOG === "true" || !hasDatabase;
