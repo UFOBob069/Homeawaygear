@@ -6,6 +6,7 @@ import "react-day-picker/style.css";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.homeawaygear.com"),
   title: "HomeAwayGear | Rent travel gear from local hosts",
   description:
     "Find baby gear, beach chairs, surfboards, bikes and more at your destination. Talk directly to local hosts and arrange pickup or delivery.",

@@ -37,6 +37,10 @@ const nextConfig = {
     ].join("; ");
     return [
       {
+        source: "/dashboard/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+      {
         source: "/:path*",
         headers: [{ key: "Content-Security-Policy", value: policy }],
       },

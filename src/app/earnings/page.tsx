@@ -2,6 +2,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import Calculator from "./Calculator";
 export const metadata = {
+  alternates: { canonical: "/earnings" },
   title: "Host earnings calculator | HomeAwayGear",
   description:
     "Compare the monthly cost of listing rental gear on HomeAwayGear with percentage-based platform fees.",

@@ -2,37 +2,91 @@ import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Plans } from "@/components/Plans";
-export const metadata = { title: "List your gear | HomeAwayGear" };
+import { AccountForm } from "@/components/Account";
+import { ArrowUpRight, Store } from "lucide-react";
+import "./hosts.css";
+export const metadata = {
+  title: "Rent out your gear to travelers | HomeAwayGear",
+  alternates: { canonical: "/hosts" },
+  description:
+    "Create a local gear rental storefront. Set your rates, offer pickup or delivery and keep 100% of each rental. Monthly listing plans start at $5.",
+};
 export default function Hosts() {
   return (
     <>
-      <Navbar />
+      <Navbar hosting />
       <main>
-        <section className="hero forHosts">
-          <div className="heroArt" />
-          <div className="heroContent">
-            <h1>
-              Your gear. <span>Your earnings.</span>
-            </h1>
-            <p>
-              Set your rates, arrange handoffs and get paid directly.
-              <br />
-              We take 0% of every rental.
-            </p>
+        <section className="hostHero">
+          <div className="wrap">
+            <div className="hostPitch">
+              <div className="hostBadge">
+                <Store size={18} /> For local hosts
+              </div>
+              <h1>
+                Rent out your gear.
+                <br />
+                <span>Keep every dollar.</span>
+              </h1>
+              <p>
+                Set your rates and get paid directly by travelers. We take{" "}
+                <b>0% commission</b> on rentals.
+              </p>
+              <Link className="compareLink" href="/earnings">
+                Calculate your earnings <ArrowUpRight size={18} />
+              </Link>
+            </div>
+            <div className="hostCard" id="start">
+              <h2>Start your storefront</h2>
+              <p>
+                No card needed. Publish from <a href="#plans">$5/month</a>.
+              </p>
+              <AccountForm signup embedded />
+              {process.env.NEXT_PUBLIC_HOST_BILLING !== "enabled" && (
+                <small>
+                  Early access · Drafts are private until paid publishing opens.
+                </small>
+              )}
+            </div>
           </div>
         </section>
-        <div className="wrap pricing">
+        <section className="hostSteps wrap" aria-label="How hosting works">
+          {[
+            [
+              "bike",
+              "List what you own",
+              "Add a bike, a crib or a whole fleet. Set your own daily rate or offer a quote.",
+            ],
+            [
+              "beach",
+              "Get found by travelers",
+              "Travelers find you by city, ZIP or map and message you privately.",
+            ],
+            [
+              "cooler",
+              "Arrange the handoff",
+              "Agree on pickup or delivery, collect payment and keep the rental income.",
+            ],
+          ].map(([icon, title, body]) => (
+            <div key={title}>
+              <img
+                src={"/categories/" + icon + ".webp"}
+                alt=""
+                width="68"
+                height="68"
+              />
+              <div>
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </div>
+            </div>
+          ))}
+        </section>
+        <div id="plans" className="wrap pricing">
           <h2>One monthly listing fee</h2>
           <p>
             Three identical car seats count as one gear type. Add a crib and a
             stroller and you’re at three.
           </p>
-          {process.env.NEXT_PUBLIC_HOST_BILLING !== "enabled" && (
-            <p className="notice">
-              Early access is open. Set up your gear for free now. Paid
-              publishing is coming soon.
-            </p>
-          )}
           <Plans />
           <p className="text-center mt-3">
             Prices exclude applicable tax.{" "}
@@ -43,6 +97,14 @@ export default function Hosts() {
           <div className="hostNotes">
             <h2>Hosting on HomeAwayGear</h2>
             <details open>
+              <summary>Can I try it for free?</summary>
+              <p>
+                Create an account and save up to five gear types privately. You
+                only pay when you choose to publish. A listing subscription
+                renews monthly, even in months without rentals.
+              </p>
+            </details>
+            <details>
               <summary>What does the listing fee cover?</summary>
               <p>
                 A public storefront, photos, a map pin, your handoff hours and
@@ -70,6 +132,9 @@ export default function Hosts() {
               </p>
             </details>
           </div>
+          <a className="action" href="#start">
+            Get started for free
+          </a>
         </div>
       </main>
       <Footer />

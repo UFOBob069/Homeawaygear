@@ -1423,16 +1423,6 @@ footer .brand img {
   }
 }
 
-.forHosts h1 {
-  font-size: clamp(42px, 3.8vw, 73px);
-}
-.forHosts p {
-  max-width: 55%;
-  margin: 16px auto;
-}
-.forHosts .heroContent {
-  padding-bottom: 4vw;
-}
 .pricing {
   max-width: 1090px;
   padding-top: 46px;
@@ -1541,7 +1531,7 @@ details p {
   padding: 13px;
   font-size: 16px;
 }
-.authPage form button {
+.authPage form .action {
   border-radius: 40px;
   padding: 13px;
   background: var(--teal);
@@ -1549,6 +1539,25 @@ details p {
 .dashboard {
   min-height: 100vh;
   background: #f5f9f9;
+}
+.formFields.accountForm {
+  margin-top: 20px;
+  gap: 15px;
+}
+.passwordEntry {
+  position: relative;
+}
+.passwordEntry button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 46px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border-radius: 12px;
+}
+.formFields .passwordEntry input {
+  padding-right: 46px;
 }
 .dashBar,
 .dashBar button,
@@ -1670,16 +1679,6 @@ details p {
   }
 }
 @media (max-width: 780px) {
-  .forHosts h1 {
-    font-size: 6.9vw;
-  }
-  .forHosts p {
-    max-width: 86%;
-    font-size: 14px;
-  }
-  .forHosts .heroContent {
-    padding-bottom: 12vw;
-  }
   .plans,
   .inventory {
     grid-template-columns: 1fr;
@@ -2317,5 +2316,157 @@ details p {
   }
   .filters label.block {
     margin-top: 16px;
+  }
+}
+
+.quickSetup {
+  max-width: 570px;
+  background: white;
+  margin: auto;
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 10px 36px #16483e09;
+  gap: 17px;
+}
+.quickSetup > * {
+  min-width: 0;
+}
+.quickSetup h1 {
+  font-size: 27px;
+  line-height: 1.2;
+  margin: 4px 0 8px;
+}
+.quickSetup legend {
+  font-size: 14px;
+  font-weight: 700;
+}
+.quickSetup .action {
+  background: var(--teal);
+}
+.quickSetup .action:hover {
+  background: #05645d;
+}
+.hostProgress,
+.hostProgress li,
+.hostProgress span,
+.handoffChoice,
+.handoffChoice button,
+.pinNote {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.hostProgress {
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.hostProgress li.reached {
+  color: #00736c;
+}
+.hostProgress span {
+  width: 23px;
+  height: 23px;
+  background: #eaf1f2;
+  border-radius: 100%;
+  justify-content: center;
+}
+.hostProgress li.reached span {
+  background: var(--teal);
+  color: white;
+}
+.handoffChoice {
+  margin-top: 8px;
+}
+.handoffChoice button {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  justify-content: center;
+  flex: 1;
+  padding: 13px 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.handoffChoice button[aria-pressed="true"] {
+  background: #e3f8f3;
+  color: #00615d;
+  border-color: var(--teal);
+  box-shadow: inset 0 0 0 1px var(--teal);
+}
+.switchArea {
+  margin: 8px 0 0;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 650;
+  color: #006e66;
+}
+.quickSetup .pinNote,
+.formFields details[open] label {
+  margin-top: 10px;
+}
+.quickSetup details {
+  padding: 12px 0 0;
+}
+.quickSetup .pair {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.formFields details .specFields {
+  margin-top: 8px;
+}
+.formFields details .specFields label {
+  min-width: 0;
+}
+.formFields details .specFields select {
+  max-width: 100%;
+}
+@media (max-width: 620px) {
+  .dashboard main:has(.quickSetup) {
+    padding-top: 14px;
+    width: 94%;
+  }
+  .quickSetup {
+    padding: 21px 17px;
+    gap: 15px;
+  }
+  .quickSetup h1 {
+    font-size: 23px;
+  }
+  .handoffChoice button {
+    flex-direction: column;
+    padding: 10px 0;
+    font-size: 13px;
+  }
+  .hostProgress {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .hostProgress li {
+    gap: 4px;
+  }
+  .hostProgress span {
+    width: 19px;
+    height: 19px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 370px) {
+  .hostProgress li {
+    flex-direction: column;
+  }
+  .quickSetup {
+    padding-inline: 13px;
+  }
+  .quickSetup .pair {
+    gap: 8px;
+  }
+  .quickSetup .pair label {
+    font-size: 13px;
   }
 }

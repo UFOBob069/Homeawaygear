@@ -28,10 +28,12 @@ export function Navbar({
   saved,
   onSaved,
   onExplore,
+  hosting,
 }: {
   saved?: boolean;
   onSaved?: () => void;
   onExplore?: () => void;
+  hosting?: boolean;
 }) {
   const [how, setHow] = useState(false),
     [menu, setMenu] = useState(false);
@@ -86,10 +88,16 @@ export function Navbar({
               {heart}
             </Link>
           )}
-          <Link className="hostLink" href={user ? "/dashboard" : "/hosts"}>
-            <Store size={18} />
-            {user ? "Dashboard" : "List your gear"}
-          </Link>
+          {hosting && !user ? (
+            <Link className="hostLink" href="/login">
+              Log in
+            </Link>
+          ) : (
+            <Link className="hostLink" href={user ? "/dashboard" : "/hosts"}>
+              <Store size={18} />
+              {user ? "Dashboard" : "List your gear"}
+            </Link>
+          )}
           <div ref={box} className="relative">
             <button
               className="account"

@@ -1,0 +1,184 @@
+.hostHero {
+  background:
+    linear-gradient(95deg, #ebfcfbf2 5%, #e4faf9ca 35%, #dcfaf200 76%),
+    url(/coast.webp) center 64% / cover;
+}
+.hostHero > .wrap {
+  max-width: 1180px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr minmax(375px, 420px);
+  gap: 4%;
+  padding: 50px 0;
+}
+.hostBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 750;
+  color: #006d65;
+  font-size: 15px;
+}
+.hostPitch h1 {
+  margin-top: 17px;
+  letter-spacing: -0.056em;
+  line-height: 1.085;
+  font-size: clamp(40px, 4.65vw, 70px);
+}
+.hostPitch h1 span {
+  color: #007770;
+}
+.hostPitch p {
+  font-size: clamp(17px, 1.46vw, 21px);
+  margin: 22px 0 18px;
+  max-width: 480px;
+  line-height: 1.48;
+}
+.hostPitch .compareLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #11525a;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.hostCard {
+  background: white;
+  padding: 32px;
+  border-radius: 26px;
+  box-shadow: 0 14px 50px #1b545328;
+  scroll-margin: 20px;
+}
+.hostCard h2 {
+  font-size: 26px;
+}
+.hostCard h2 + p {
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.hostCard a:not(.action) {
+  color: #006d65;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.hostCard .action {
+  margin-top: 5px;
+  background: #d74729;
+  font-size: 16px;
+}
+.hostCard .action:hover {
+  background: #bd3a20;
+}
+.hostCard small {
+  display: block;
+  text-align: center;
+  color: var(--muted);
+  margin: 14px auto 0;
+  font-size: 13px;
+  max-width: 280px;
+}
+.hostSteps {
+  display: grid;
+  max-width: 1180px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3%;
+  padding: 45px 0;
+  border-bottom: 1px solid var(--line);
+}
+.hostSteps > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.hostSteps img {
+  width: 64px;
+  flex: none;
+}
+.hostSteps h3 {
+  margin-bottom: 6px;
+}
+.hostSteps p {
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.52;
+}
+@media (max-width: 980px) {
+  .hostSteps > div {
+    flex-direction: column;
+  }
+  .hostPitch h1 {
+    font-size: 4.55vw;
+  }
+}
+@media (max-width: 820px) {
+  .hostHero {
+    background:
+      linear-gradient(
+        #e1fafaad 0%,
+        #eaf9f7b8 24%,
+        transparent 65%,
+        #f6fbfa 100%
+      ),
+      url(/coast.webp) 92% 50% / cover;
+  }
+  .hostHero > .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 28px 0 26px;
+  }
+  .hostPitch {
+    text-align: center;
+  }
+  .hostPitch h1 {
+    font-size: clamp(29px, 9.3vw, 48px);
+    margin-top: 0;
+  }
+  .hostBadge {
+    display: none;
+  }
+  .hostPitch p {
+    font-size: 16px;
+    max-width: 400px;
+    margin: 13px auto 8px;
+    text-wrap: balance;
+  }
+  .hostPitch .compareLink {
+    font-size: 14px;
+  }
+  .hostCard {
+    padding: 24px;
+    width: 100%;
+    max-width: 440px;
+    border-radius: 22px;
+  }
+  .hostCard h2 {
+    font-size: 23px;
+  }
+  .hostCard .mt-5 {
+    margin-top: 14px;
+  }
+  .hostCard h2 + p {
+    font-size: 14px;
+  }
+  .hostSteps {
+    grid-template-columns: 1fr;
+    gap: 26px;
+    padding: 30px 0;
+    max-width: 440px;
+  }
+  .hostSteps > div {
+    flex-direction: row;
+  }
+}
+@media (max-width: 360px) {
+  .hostCard {
+    padding: 18px;
+  }
+  .hostCard .action {
+    font-size: 15px;
+    padding-inline: 10px;
+  }
+}

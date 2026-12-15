@@ -9,19 +9,20 @@ import { limitFor } from "@/lib/plans";
 import { Modal } from "@/components/ui/Modal";
 import { Plus, Trash2 } from "lucide-react";
 import { SpecFields } from "@/components/Specs";
+import { HostProgress } from "@/components/HostProgress";
 import type { Specs } from "@/lib/specs";
 import toast from "react-hot-toast";
 
 export default function Gear() {
   const { user } = useAuth(),
     { provider } = useProvider(user?.uid),
-    { items } = useProviderItems(provider?.id);
+    { items, loading } = useProviderItems(provider?.id);
   const [item, setItem] = useState<ProviderItem | null>(),
     [busy, setBusy] = useState(false);
-  const [category, setCategory] = useState<string>(CATEGORIES[0]),
+  const [category, setCategory] = useState(""),
     [specs, setSpecs] = useState<Specs>({});
   function begin(i: ProviderItem | null) {
-    setCategory(i ? categorize(i.category, i.name) : CATEGORIES[0]);
+    setCategory(i ? categorize(i.category, i.name) : "");
     setSpecs(i?.specs || {});
     setItem(i);
   }
@@ -70,10 +71,139 @@ export default function Gear() {
     try {
       await hostRequest("items", { id: i.id, remove: true });
       toast.success("Listing removed");
+      if (items.length === 1) {
+        setCategory("");
+        setSpecs({});
+      }
     } catch (e) {
       toast.error((e as Error).message);
     }
   }
+  if (!provider || loading) return <p>Loading your gear…</p>;
+  const first = !items.length && !provider.published;
+  const form = (
+    <form
+      className={first ? "quickSetup formFields" : "pad formFields"}
+      onSubmit={save}
+    >
+      {first ? (
+        <>
+          <HostProgress step={3} />
+          <div>
+            <h1>Add your first listing</h1>
+            <p>
+              Start with a name and category. You can finish the rest later.
+            </p>
+          </div>
+        </>
+      ) : (
+        <h2>{item ? "Edit gear" : "Add gear"}</h2>
+      )}
+      <label>
+        Gear name
+        <input
+          name="name"
+          required
+          maxLength={120}
+          placeholder="Folding beach chair"
+          defaultValue={item?.name}
+        />
+      </label>
+      <label>
+        Category
+        <select
+          name="category"
+          aria-label="Category"
+          required
+          value={category}
+          onChange={(e) => {
+            setCategory(e.target.value);
+            setSpecs({});
+          }}
+        >
+          <option value="" disabled>
+            Choose a category
+          </option>
+          {CATEGORIES.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <div className="pair">
+        <label>
+          Daily price ($)
+          <input
+            type="number"
+            name="price"
+            min="0"
+            step="0.01"
+            placeholder="By quote"
+            defaultValue={item?.dailyPrice ?? ""}
+          />
+        </label>
+        <label>
+          Quantity
+          <input
+            type="number"
+            name="quantity"
+            min="1"
+            step="1"
+            required
+            defaultValue={item?.quantity || 1}
+          />
+        </label>
+      </div>
+      {item?.photos.map((src) => (
+        <label key={src}>
+          <input type="checkbox" name="keep" value={src} defaultChecked /> Keep
+          photo
+          <img src={src} alt="" />
+        </label>
+      ))}
+      <label>
+        Photos (up to 10, under 4 MB each)
+        <input
+          type="file"
+          name="photos"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+        />
+      </label>
+      <details open={!first}>
+        <summary>Searchable details & description</summary>
+        <SpecFields category={category} value={specs} onChange={setSpecs} />
+        <label>
+          Description
+          <textarea name="description" defaultValue={item?.description} />
+        </label>
+        <label>
+          Search tags (comma separated)
+          <input name="tags" defaultValue={item?.bundleTags.join(", ")} />
+        </label>
+      </details>
+      <details open={!!item?.blockedFrom}>
+        <summary>Block unavailable dates</summary>
+        <div className="pair">
+          <label>
+            From
+            <input type="date" name="from" defaultValue={item?.blockedFrom} />
+          </label>
+          <label>
+            Through
+            <input type="date" name="to" defaultValue={item?.blockedTo} />
+          </label>
+        </div>
+        <p>
+          Block one period when all units are unavailable. Clear both dates to
+          remove it.
+        </p>
+      </details>
+      <button disabled={busy} className="action">
+        {busy ? "Saving…" : first ? "Save first listing" : "Save gear"}
+      </button>
+    </form>
+  );
+  if (first) return form;
   return (
     <>
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -95,7 +225,9 @@ export default function Gear() {
       </p>
       {!provider?.published && (
         <p className="notice">
-          Your gear is private.{" "}
+          {process.env.NEXT_PUBLIC_HOST_BILLING === "enabled"
+            ? "Your draft is ready. Choose a plan to publish."
+            : "Draft saved. Your gear stays private until paid publishing opens."}{" "}
           <Link className="underline" href="/dashboard/billing">
             View host plans
           </Link>
@@ -134,109 +266,7 @@ export default function Gear() {
       </div>
       {item !== undefined && (
         <Modal label="Gear details" onClose={() => setItem(undefined)}>
-          <form className="pad formFields" onSubmit={save}>
-            <h2>{item ? "Edit gear" : "Add gear"}</h2>
-            <label>
-              Gear name
-              <input name="name" required defaultValue={item?.name} />
-            </label>
-            <label>
-              Category
-              <select
-                name="category"
-                aria-label="Category"
-                value={category}
-                onChange={(e) => {
-                  setCategory(e.target.value);
-                  setSpecs({});
-                }}
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <section className="itemSpecs">
-              <h3>Searchable details</h3>
-              <SpecFields
-                category={category}
-                value={specs}
-                onChange={setSpecs}
-              />
-            </section>
-            <div className="pair">
-              <label>
-                Daily price ($)
-                <input
-                  type="number"
-                  name="price"
-                  min="0"
-                  step="0.01"
-                  placeholder="By quote"
-                  defaultValue={item?.dailyPrice ?? ""}
-                />
-              </label>
-              <label>
-                Quantity
-                <input
-                  type="number"
-                  name="quantity"
-                  min="1"
-                  step="1"
-                  required
-                  defaultValue={item?.quantity || 1}
-                />
-              </label>
-            </div>
-            <label>
-              Description
-              <textarea name="description" defaultValue={item?.description} />
-            </label>
-            <label>
-              Search tags (comma separated)
-              <input name="tags" defaultValue={item?.bundleTags.join(", ")} />
-            </label>
-            {item?.photos.map((src) => (
-              <label key={src}>
-                <input type="checkbox" name="keep" value={src} defaultChecked />{" "}
-                Keep photo
-                <img src={src} alt="" />
-              </label>
-            ))}
-            <label>
-              Photos (up to 10, under 4 MB each)
-              <input
-                type="file"
-                name="photos"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-              />
-            </label>
-            <details open={!!item?.blockedFrom}>
-              <summary>Block unavailable dates</summary>
-              <div className="pair">
-                <label>
-                  From
-                  <input
-                    type="date"
-                    name="from"
-                    defaultValue={item?.blockedFrom}
-                  />
-                </label>
-                <label>
-                  Through
-                  <input type="date" name="to" defaultValue={item?.blockedTo} />
-                </label>
-              </div>
-              <p>
-                Block one period when all units are unavailable. Clear both
-                dates to remove it.
-              </p>
-            </details>
-            <button disabled={busy} className="action">
-              {busy ? "Saving…" : "Save gear"}
-            </button>
-          </form>
+          {form}
         </Modal>
       )}
     </>

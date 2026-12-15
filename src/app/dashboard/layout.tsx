@@ -46,7 +46,7 @@ export default function Dashboard({ children }: { children: React.ReactNode }) {
           Sign out
         </button>
       </div>
-      {provider && (
+      {provider && !setup && (
         <nav className="wrap">
           {links.map(([url, label, Icon]) => (
             <Link

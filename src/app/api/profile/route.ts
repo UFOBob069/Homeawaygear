@@ -9,7 +9,12 @@ import { markCatalogChanged } from "@/lib/catalog";
 
 const schema = z
   .object({
-    businessName: z.string().trim().min(1).max(100),
+    businessName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .regex(/^[^@]+$/, "Use a public name without an email address."),
     description: z.string().trim().min(1).max(2000),
     contactEmail: z.email(),
     contactPhone: z

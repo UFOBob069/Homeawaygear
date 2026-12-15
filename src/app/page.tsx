@@ -1,5 +1,6 @@
 import { catalog } from "@/lib/catalog";
 import Directory from "@/components/Directory";
+export const metadata = { alternates: { canonical: "/" } };
 export const dynamic = "force-dynamic";
 export default async function Home() {
   const { rentals, demo } = await catalog().catch(async (error: unknown) => {
