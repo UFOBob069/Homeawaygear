@@ -1,45 +1,97 @@
 import { z } from "zod";
+import { createHash } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { id, route, RequestError } from "@/lib/api";
 import { publicItems } from "@/lib/catalog";
+import {
+  sqlDB,
+  usePostgres,
+  inventory,
+  findHost,
+  key,
+  countAction,
+} from "@/lib/pg";
+import { notifyHost } from "@/lib/inquiry-email";
 import type { Provider, ProviderItem } from "@/types";
 const schema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .regex(/^[^\r\n]+$/),
   email: z.email().max(254),
   message: z.string().trim().min(1).max(2000),
   destination: z.string().trim().max(180),
   dates: z.string().max(64),
   providerId: id,
   itemId: id,
+  company_site: z.literal("").optional(),
 });
+async function limit(source: string, max: number) {
+  const hash = createHash("sha256").update(source).digest("hex");
+  const period = 3600000,
+    bucket = Math.floor(Date.now() / period);
+  const count = usePostgres
+    ? await countAction(hash, period)
+    : await getAdminDb().runTransaction(async (tx) => {
+        const ref = getAdminDb().collection("inquiryQuota").doc(hash),
+          row = await tx.get(ref);
+        const n = row.get("bucket") === bucket ? row.get("n") + 1 : 1;
+        tx.set(ref, { bucket, n });
+        return n;
+      });
+  if (count > max)
+    throw new RequestError("Too many inquiries. Please try again later.", 429);
+}
 export const POST = route(async (req) => {
-  const data = schema.parse(await req.json()),
-    db = getAdminDb();
-  const provider = await db.collection("providers").doc(data.providerId).get();
-  if (!provider.exists || !provider.get("published"))
-    throw new RequestError("Host not available.", 404);
-  const items = await db
-    .collection("providerItems")
-    .where("providerId", "==", provider.id)
-    .get();
-  const listing = publicItems(
-    { ...provider.data(), id: provider.id } as Provider,
-    items.docs.map((i) => ({ ...i.data(), id: i.id }) as ProviderItem),
-  ).find((i) => i.id === data.itemId);
-  if (!listing) throw new RequestError("Gear not found.", 404);
-  await db
-    .collection("leads")
-    .add({
-      providerId: provider.id,
-      customerName: data.name,
-      customerEmail: data.email,
-      message: listing.name + " — " + data.message,
-      destination: data.destination,
-      dates: data.dates,
-      requestedCategories: [listing.category],
-      status: "new",
-      createdAt: FieldValue.serverTimestamp(),
-    });
+  const data = schema.parse(await req.json());
+  const source =
+    req.headers.get("x-vercel-forwarded-for") ||
+    req.headers.get("x-forwarded-for")?.split(",")[0] ||
+    "local";
+  await limit("source-" + source, 40);
+  const host = usePostgres
+    ? await findHost(data.providerId)
+    : await getAdminDb()
+        .collection("providers")
+        .doc(data.providerId)
+        .get()
+        .then((r) =>
+          r.exists ? ({ ...r.data(), id: r.id } as Provider) : null,
+        );
+  if (!host?.published) throw new RequestError("Host not available.", 404);
+  const items = usePostgres
+    ? await inventory(host.id)
+    : (
+        await getAdminDb()
+          .collection("providerItems")
+          .where("providerId", "==", host.id)
+          .get()
+      ).docs.map((d) => ({ ...d.data(), id: d.id }) as ProviderItem);
+  const item = publicItems(host, items).find((i) => i.id === data.itemId);
+  if (!item) throw new RequestError("Gear not found.", 404);
+  await limit("recipient-" + host.id + "-" + data.email.toLowerCase(), 5);
+  const inquiry = {
+    providerId: host.id,
+    customerName: data.name,
+    customerEmail: data.email,
+    message: item.name + " — " + data.message,
+    destination: data.destination,
+    dates: data.dates,
+    requestedCategories: [item.category],
+    status: "new",
+  };
+  const ref = key();
+  if (usePostgres) {
+    const db = sqlDB();
+    await db`insert into hag.inquiries(id,host_id,details) values(${ref},${host.id},${db.json(inquiry)})`;
+  } else
+    await getAdminDb()
+      .collection("leads")
+      .doc(ref)
+      .create({ ...inquiry, createdAt: FieldValue.serverTimestamp() });
+  await notifyHost(ref, host.contactEmail, inquiry);
   return { sent: true };
 });

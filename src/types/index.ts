@@ -80,6 +80,7 @@ export interface ProviderItem {
   blockedFrom?: string;
   blockedTo?: string;
   dailyPrice?: number | null; // optional for MVP
+  specs?: import("@/lib/specs").Specs;
   bundleTags: string[]; // e.g. ["beach-day", "family-camping"]
   createdAt: Timestamp;
   updatedAt: Timestamp;

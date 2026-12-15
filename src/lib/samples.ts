@@ -1,3 +1,4 @@
+import { sampleSpecs } from "./specs";
 import type { Host, Rental, Handoff } from "./directory";
 function host(
   slug: string,
@@ -20,7 +21,6 @@ function host(
     handoff,
     sample: true,
     radius: 12,
-    email: "",
     about:
       "We rent gear for day trips and longer stays around " +
       city +
@@ -111,6 +111,7 @@ function sample(
     description,
     quantity,
     photos: ["/gear/" + id + ".webp"],
+    specs: sampleSpecs[id],
     tags: [],
   };
 }

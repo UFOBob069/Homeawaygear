@@ -1,9 +1,14 @@
+import { pgBackend, refreshDashboard } from "./pg-client";
 import { auth, storage } from "./firebase";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-export async function hostRequest(path: string, data: unknown) {
+export async function hostRequest(
+  path: string,
+  data: unknown,
+  method = "POST",
+) {
   const token = await auth.currentUser?.getIdToken();
   const res = await fetch("/api/" + path, {
-    method: "POST",
+    method,
     headers: {
       Authorization: "Bearer " + token,
       "Content-Type": "application/json",
@@ -12,6 +17,7 @@ export async function hostRequest(path: string, data: unknown) {
   });
   const body = await res.json();
   if (!res.ok) throw new Error(body.error || "Couldn’t save changes.");
+  if (pgBackend) refreshDashboard();
   return body;
 }
 export async function upload(file?: File) {

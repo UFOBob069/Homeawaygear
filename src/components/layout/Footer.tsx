@@ -7,6 +7,7 @@ export function Footer() {
         <Logo />
         <span>© {new Date().getFullYear()} HomeAwayGear</span>
         <Link href="/hosts">List your gear</Link>
+        <Link href="/earnings">Earnings calculator</Link>
         <Link href="/login">Host login</Link>
       </div>
     </footer>

@@ -112,7 +112,7 @@ function Profile({
         </label>
         <div className="pair">
           <label>
-            Contact email
+            Private inquiry email
             <input
               type="email"
               name="email"
@@ -121,7 +121,7 @@ function Profile({
             />
           </label>
           <label>
-            Phone (optional)
+            Private phone (optional)
             <input type="tel" name="phone" defaultValue={p?.contactPhone} />
           </label>
         </div>

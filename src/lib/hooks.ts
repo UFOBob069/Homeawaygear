@@ -7,6 +7,7 @@
 import { useState, useEffect } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { pgBackend, useDashboard } from "./pg-client";
 import { auth, db } from "./firebase";
 import { Provider, ProviderItem, Lead } from "@/types";
 
@@ -28,13 +29,14 @@ export function useAuth() {
 
 /** Fetch the provider document owned by the current user */
 export function useProvider(uid: string | undefined) {
+  const pg = useDashboard(uid);
   const [result, setResult] = useState<{
     uid: string;
     profile: Provider | null;
     error?: boolean;
   }>();
   useEffect(() => {
-    if (!uid) return;
+    if (pgBackend || !uid) return;
     const q = query(collection(db, "providers"), where("uid", "==", uid));
     return onSnapshot(
       q,
@@ -49,9 +51,13 @@ export function useProvider(uid: string | undefined) {
     );
   }, [uid]);
   return {
-    provider: result?.uid === uid ? result?.profile || null : null,
-    loading: !!uid && result?.uid !== uid,
-    error: result?.uid === uid && result?.error,
+    provider: pgBackend
+      ? (pg.data?.provider ?? null)
+      : result?.uid === uid
+        ? result?.profile || null
+        : null,
+    loading: pgBackend ? pg.loading : !!uid && result?.uid !== uid,
+    error: pgBackend ? pg.error : result?.uid === uid && result?.error,
   };
 }
 
@@ -61,6 +67,7 @@ export function useProviderItems(providerId: string | undefined) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (pgBackend) return;
     if (!providerId) {
       setLoading(false);
       return;
@@ -78,7 +85,10 @@ export function useProviderItems(providerId: string | undefined) {
     return unsub;
   }, [providerId]);
 
-  return { items, loading };
+  const pg = useDashboard(providerId);
+  return pgBackend
+    ? { items: pg.data?.items || [], loading: pg.loading }
+    : { items, loading };
 }
 
 /** Fetch leads for a specific provider */
@@ -87,6 +97,7 @@ export function useLeads(providerId: string | undefined) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (pgBackend) return;
     if (!providerId) {
       setLoading(false);
       return;
@@ -102,5 +113,8 @@ export function useLeads(providerId: string | undefined) {
     return unsub;
   }, [providerId]);
 
-  return { leads, loading };
+  const pg = useDashboard(providerId);
+  return pgBackend
+    ? { leads: pg.data?.leads || [], loading: pg.loading }
+    : { leads, loading };
 }

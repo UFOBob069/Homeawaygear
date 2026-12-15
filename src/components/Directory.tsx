@@ -29,6 +29,7 @@ import { Footer } from "./layout/Footer";
 import { Modal } from "./ui/Modal";
 import { Card, Listing, HandoffInfo } from "./Listing";
 import { Search, dates } from "./Search";
+import { SpecFields } from "./Specs";
 import toast from "react-hot-toast";
 
 const MapView = dynamic(() => import("./Map"), { ssr: false });
@@ -40,10 +41,12 @@ const sorts = {
 };
 function FilterDialog({
   filters,
+  items,
   apply,
   close,
 }: {
   filters: Filters;
+  items: Rental[];
   apply: (f: Filters) => void;
   close: () => void;
 }) {
@@ -77,6 +80,27 @@ function FilterDialog({
             </button>
           ))}
         </div>
+        <label className="block mt-5">
+          Category
+          <select
+            value={draft.category}
+            onChange={(e) =>
+              setDraft({ ...draft, category: e.target.value, specs: {} })
+            }
+          >
+            {categories.map(([name]) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+        {draft.category !== "All gear" && (
+          <SpecFields
+            category={draft.category}
+            value={draft.specs}
+            items={items}
+            onChange={(specs) => setDraft({ ...draft, specs })}
+          />
+        )}
         <h3>Daily price</h3>
         <div className="flex gap-4">
           <label>
@@ -115,13 +139,15 @@ function FilterDialog({
             ))}
           </select>
         </label>
-        <div className="flex mt-7 justify-between">
+        <div className="filterActions flex mt-7 justify-between">
           <button
             className="underline"
             type="button"
             onClick={() =>
               setDraft({
                 ...filters,
+                category: "All gear",
+                specs: {},
                 method: "",
                 min: "",
                 max: "",
@@ -251,9 +277,35 @@ export default function Directory({
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
+  const [scoped, setScoped] = useState<{ place: string; rows: Rental[] }>();
+  useEffect(() => {
+    const place = filters.where;
+    if (
+      process.env.NEXT_PUBLIC_DIRECTORY_BACKEND !== "supabase" ||
+      !place ||
+      host ||
+      demo
+    )
+      return;
+    const controller = new AbortController();
+    fetch("/api/gear?where=" + encodeURIComponent(place), {
+      signal: controller.signal,
+    })
+      .then(async (r) => {
+        if (!r.ok) return;
+        const rows: Rental[] = await r.json();
+        if (!controller.signal.aborted && rows.length)
+          setScoped({ place, rows });
+      })
+      .catch(() => {
+        /* Keep the initial server snapshot available while offline. */
+      });
+    return () => controller.abort();
+  }, [filters.where, host, demo]);
+  const source = scoped?.place === filters.where ? scoped.rows : rentals;
   const results = useMemo(
-    () => filterRentals(rentals, filters, saved),
-    [rentals, filters, saved],
+    () => filterRentals(source, filters, saved),
+    [source, filters, saved],
   );
   const show = (next: Filters, scroll = false) => {
     change(next);
@@ -276,7 +328,36 @@ export default function Directory({
       toast.error("Saved for this visit only.");
     }
   };
-  const hasFilters = !!(filters.method || filters.min || filters.max);
+  const [locating, setLocating] = useState(false);
+  function nearby() {
+    if (!navigator.geolocation)
+      return toast.error("Location unavailable. Try a city or ZIP code.");
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocating(false);
+        show({
+          ...filters,
+          where: "",
+          near: { lat: coords.latitude, lng: coords.longitude },
+        });
+      },
+      () => {
+        setLocating(false);
+        toast.error(
+          "We couldn’t get your location. Search by city or ZIP instead.",
+        );
+      },
+      { timeout: 9000, maximumAge: 120000 },
+    );
+  }
+  const hasFilters = !!(
+    filters.method ||
+    filters.min ||
+    filters.max ||
+    Object.keys(filters.specs).length ||
+    filters.near
+  );
   const active = hasFilters || filters.from || filters.what || filters.where;
   const title = filters.saved
     ? "Saved gear"
@@ -325,10 +406,7 @@ export default function Directory({
               {host.sample ? (
                 <p>Sample storefront</p>
               ) : (
-                <div className="direct">
-                  <a href={"mailto:" + host.email}>{host.email}</a>
-                  {host.phone && <a href={"tel:" + host.phone}>{host.phone}</a>}
-                </div>
+                <p>Choose a listing below to send a private inquiry.</p>
               )}
             </div>
           </section>
@@ -365,7 +443,9 @@ export default function Directory({
         <section ref={resultsRef} className="results">
           <CategoryBar
             selected={filters.category}
-            select={(category) => show({ ...filters, category, what: "" })}
+            select={(category) =>
+              show({ ...filters, category, what: "", specs: {} })
+            }
           />
           <div className="wrap">
             <div className="toolbar">
@@ -427,9 +507,56 @@ export default function Directory({
                 </button>
               </div>
             </div>
+            {map && (
+              <div className="mapOptions">
+                {filters.near ? (
+                  <>
+                    <label>
+                      Within{" "}
+                      <select
+                        value={filters.radius}
+                        onChange={(e) =>
+                          show({ ...filters, radius: Number(e.target.value) })
+                        }
+                      >
+                        {[5, 10, 25, 50, 100, 250].map((r) => (
+                          <option key={r} value={r}>
+                            {r} miles
+                          </option>
+                        ))}
+                      </select>{" "}
+                      of me
+                    </label>
+                    <button
+                      className="underline"
+                      onClick={() => show({ ...filters, near: undefined })}
+                    >
+                      Remove location
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      className="pill"
+                      onClick={nearby}
+                      disabled={locating}
+                    >
+                      <MapPin size={16} />
+                      {locating ? "Locating…" : "Near me"}
+                    </button>
+                    <small>
+                      Tap a gear icon to see listings. Your location stays on
+                      this device.
+                    </small>
+                  </>
+                )}
+              </div>
+            )}
             {active && (
               <div className="applied">
                 {[
+                  filters.near && "Within " + filters.radius + " mi",
+                  ...Object.values(filters.specs),
                   filters.what,
                   dates(filters),
                   filters.method,
@@ -521,6 +648,7 @@ export default function Directory({
       <Footer />
       {modal && (
         <FilterDialog
+          items={rentals}
           filters={filters}
           apply={show}
           close={() => setModal(false)}

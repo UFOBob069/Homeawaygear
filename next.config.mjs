@@ -2,6 +2,9 @@
 const nextConfig = {
   devIndicators: false,
   env: {
+    NEXT_PUBLIC_DIRECTORY_BACKEND: process.env.HAG_DATABASE_URL
+      ? "supabase"
+      : "firebase",
     NEXT_PUBLIC_HOST_BILLING: [
       "STRIPE_SECRET_KEY",
       "STRIPE_WEBHOOK_SECRET",

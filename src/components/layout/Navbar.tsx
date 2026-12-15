@@ -111,6 +111,7 @@ export function Navbar({
                   </>
                 )}
                 <Link href="/hosts">Host plans</Link>
+                <Link href="/earnings">Earnings calculator</Link>
                 <button onClick={() => setHow(true)}>How it works</button>
                 <Link href="/">Explore gear</Link>
               </div>

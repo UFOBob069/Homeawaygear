@@ -44,7 +44,15 @@ export function Search({
     const place = key === "where",
       val = draft[key];
     const options = [
-      ...new Set(rentals.map((i) => (place ? city(i.host) : i.name))),
+      ...new Set(
+        rentals.flatMap((i) =>
+          place
+            ? /^\d/.test(val.trim())
+              ? i.host.zipCodes
+              : [city(i.host)]
+            : [i.name, ...(i.specs?.Type ? [i.specs.Type] : [])],
+        ),
+      ),
     ]
       .filter((s) => s.toLowerCase().includes(val.trim().toLowerCase()))
       .slice(0, 5);
@@ -57,7 +65,7 @@ export function Search({
           <input
             aria-label={place ? "Destination" : "Gear"}
             autoComplete="off"
-            placeholder={place ? "Search destinations" : "What do you need?"}
+            placeholder={place ? "City or ZIP code" : "What do you need?"}
             value={val}
             onFocus={() => setField(key)}
             onClick={() => setField(key)}
@@ -171,6 +179,8 @@ export function Search({
           what: draft.what.trim(),
           saved: false,
           category: "All gear",
+          specs: {},
+          near: undefined,
         });
       }}
     >

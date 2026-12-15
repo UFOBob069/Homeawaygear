@@ -1,5 +1,7 @@
 "use client";
 
+import { hostRequest } from "@/lib/host-client";
+import { pgBackend } from "@/lib/pg-client";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth, useProvider, useLeads } from "@/lib/hooks";
@@ -21,7 +23,9 @@ export default function LeadsPage() {
 
   const updateStatus = async (leadId: string, status: LeadStatus) => {
     try {
-      await updateDoc(doc(db, "leads", leadId), { status });
+      if (pgBackend)
+        await hostRequest("dashboard", { lead: leadId, status }, "PATCH");
+      else await updateDoc(doc(db, "leads", leadId), { status });
       toast.success(`Lead marked as ${status}`);
     } catch (err) {
       toast.error("Failed to update");
@@ -42,6 +46,9 @@ export default function LeadsPage() {
   return (
     <div>
       <h1 className="text-2xl font-bold text-gray-900">Traveler inquiries</h1>
+      <p className="text-sm mt-3">
+        Replying from your email app shares your address with that traveler.
+      </p>
       <p className="text-sm text-gray-600">
         {leads.filter((l) => l.status === "new").length} new, {leads.length}{" "}
         total

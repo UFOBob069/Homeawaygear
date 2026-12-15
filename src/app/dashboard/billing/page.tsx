@@ -84,9 +84,9 @@ export default function Billing() {
         current={live ? provider.plan : null}
       />
       <p>
-        Monthly in USD. Change plans or cancel in Stripe. Payments for rentals
-        go directly to you. After a downgrade, listings above the new limit are
-        saved privately, newest first.
+        Monthly in USD, plus applicable tax. Change plans or cancel in Stripe.
+        Payments for rentals go directly to you. After a downgrade, listings
+        above the new limit are saved privately, newest first.
       </p>
     </>
   );

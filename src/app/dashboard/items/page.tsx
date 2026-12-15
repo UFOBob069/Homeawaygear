@@ -8,6 +8,8 @@ import { categorize, money } from "@/lib/directory";
 import { limitFor } from "@/lib/plans";
 import { Modal } from "@/components/ui/Modal";
 import { Plus, Trash2 } from "lucide-react";
+import { SpecFields } from "@/components/Specs";
+import type { Specs } from "@/lib/specs";
 import toast from "react-hot-toast";
 
 export default function Gear() {
@@ -16,6 +18,13 @@ export default function Gear() {
     { items } = useProviderItems(provider?.id);
   const [item, setItem] = useState<ProviderItem | null>(),
     [busy, setBusy] = useState(false);
+  const [category, setCategory] = useState<string>(CATEGORIES[0]),
+    [specs, setSpecs] = useState<Specs>({});
+  function begin(i: ProviderItem | null) {
+    setCategory(i ? categorize(i.category, i.name) : CATEGORIES[0]);
+    setSpecs(i?.specs || {});
+    setItem(i);
+  }
   const limit = limitFor(provider?.plan);
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -32,6 +41,11 @@ export default function Gear() {
           name: v("name"),
           description: v("description"),
           category: v("category"),
+          specs: Object.fromEntries(
+            Object.entries(specs)
+              .map(([k, v]) => [k, v.trim()])
+              .filter(([, v]) => !!v),
+          ),
           dailyPrice: v("price") ? Number(v("price")) : null,
           quantity: Number(v("quantity")),
           blockedFrom: v("from"),
@@ -65,7 +79,7 @@ export default function Gear() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1>Your gear</h1>
         {items.length < limit ? (
-          <button className="action" onClick={() => setItem(null)}>
+          <button className="action" onClick={() => begin(null)}>
             <Plus size={18} />
             Add gear
           </button>
@@ -105,7 +119,7 @@ export default function Gear() {
               </p>
               {idx >= limit && <p>Hidden by plan limit</p>}
               <div className="flex items-center justify-between mt-3">
-                <button className="pill" onClick={() => setItem(i)}>
+                <button className="pill" onClick={() => begin(i)}>
                   Edit
                 </button>
                 <button
@@ -130,15 +144,26 @@ export default function Gear() {
               Category
               <select
                 name="category"
-                defaultValue={
-                  item ? categorize(item.category, item.name) : CATEGORIES[0]
-                }
+                aria-label="Category"
+                value={category}
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setSpecs({});
+                }}
               >
                 {CATEGORIES.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>
             </label>
+            <section className="itemSpecs">
+              <h3>Searchable details</h3>
+              <SpecFields
+                category={category}
+                value={specs}
+                onChange={setSpecs}
+              />
+            </section>
             <div className="pair">
               <label>
                 Daily price ($)

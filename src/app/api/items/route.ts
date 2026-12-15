@@ -1,8 +1,10 @@
+import { usePostgres, putItem } from "@/lib/pg";
 import { z } from "zod";
 import { FieldValue } from "firebase-admin/firestore";
 import { id, imageUrl, providerFor, route, RequestError } from "@/lib/api";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { CATEGORIES } from "@/types";
+import { validSpecs } from "@/lib/specs";
 import { limitFor } from "@/lib/plans";
 import { markCatalogChanged } from "@/lib/catalog";
 
@@ -15,10 +17,25 @@ const schema = z
     photos: z.array(imageUrl).max(10),
     quantity: z.number().int().min(1).max(100000),
     dailyPrice: z.number().min(0).max(100000).nullable(),
+    specs: z
+      .record(
+        z.string().max(32),
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(48)
+          .regex(/^[^@<>]+$/),
+      )
+      .default({}),
     bundleTags: z.array(z.string().max(90)).max(30),
     blockedFrom: date,
     blockedTo: date,
   })
+  .refine(
+    (i) => validSpecs(i.category, i.specs),
+    "Choose details for this category.",
+  )
   .refine(
     (i) =>
       (!i.blockedFrom && !i.blockedTo) ||
@@ -34,6 +51,12 @@ export const POST = route(async (req) => {
       item: schema.optional(),
     })
     .parse(await req.json());
+  if (usePostgres || !ref) {
+    const result = await putItem(provider.uid, input);
+    if ("error" in result)
+      throw new RequestError(result.error || "Unable to save.", 409);
+    return result;
+  }
   const db = getAdminDb(),
     items = db.collection("providerItems");
   const target = input.id ? items.doc(input.id) : items.doc();

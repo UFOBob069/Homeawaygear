@@ -1,7 +1,15 @@
+import { sqlDB, usePostgres } from "@/lib/pg";
 import { getAdminDb, hasDatabase } from "@/lib/firebase-admin";
 export async function GET() {
   let directory = "unconfigured";
-  if (hasDatabase) {
+  if (usePostgres) {
+    try {
+      await sqlDB()`select id from hag.hosts limit 1`;
+      directory = "ready";
+    } catch {
+      directory = "unavailable";
+    }
+  } else if (hasDatabase) {
     try {
       await getAdminDb().collection("providers").limit(1).get();
       directory = "ready";
@@ -21,7 +29,11 @@ export async function GET() {
     process.env.STRIPE_WEBHOOK_SECRET
   );
   return Response.json(
-    { directory, billing: billing ? "configured" : "pending" },
+    {
+      directory,
+      backend: usePostgres ? "supabase" : "firebase",
+      billing: billing ? "configured" : "pending",
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

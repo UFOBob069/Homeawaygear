@@ -1,3 +1,4 @@
+import { searchableSpecs, type Specs } from "./specs";
 import type { Category } from "@/types";
 export const categories = [
   ["All gear", "all"],
@@ -30,8 +31,6 @@ export type Host = {
   radius: number;
   logo?: string;
   cover?: string;
-  email: string;
-  phone?: string;
   about: string;
   notes: string;
   handoff: Handoff;
@@ -48,6 +47,7 @@ export type Rental = {
   price: number | null;
   quantity: number;
   host: Host;
+  specs?: Specs;
   tags: string[];
   blockedFrom?: string;
   blockedTo?: string;
@@ -91,6 +91,9 @@ export const defaultFilters = {
   max: "",
   min: "",
   sort: "featured",
+  near: undefined as LocationPin | undefined,
+  radius: 25,
+  specs: {} as Specs,
   saved: false,
 };
 export type Filters = typeof defaultFilters;
@@ -102,6 +105,15 @@ function normalize(text: string) {
     .replace(/[,\s]+/g, " ")
     .trim();
 }
+export function miles(a: LocationPin, b: LocationPin) {
+  const r = Math.PI / 180;
+  const h =
+    Math.sin(((a.lat - b.lat) * r) / 2) ** 2 +
+    Math.cos(a.lat * r) *
+      Math.cos(b.lat * r) *
+      Math.sin(((a.lng - b.lng) * r) / 2) ** 2;
+  return 7918 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
 export function filterRentals(all: Rental[], f: Filters, saved: string[]) {
   const loc = normalize(f.where);
   const words = normalize(f.what)
@@ -109,6 +121,14 @@ export function filterRentals(all: Rental[], f: Filters, saved: string[]) {
     .map((w) => w.replace(/s$/, ""));
   const results = all.filter((item) => {
     const h = item.host;
+    if (f.near && (!h.coordinates || miles(f.near, h.coordinates) > f.radius))
+      return false;
+    if (
+      Object.entries(f.specs).some(
+        ([key, val]) => item.specs?.[key]?.toLowerCase() !== val.toLowerCase(),
+      )
+    )
+      return false;
     if (f.saved && !saved.includes(item.id)) return false;
     if (f.category !== "All gear" && f.category !== item.category) return false;
     if (f.method && h.handoff !== "both" && h.handoff !== f.method)
@@ -127,15 +147,22 @@ export function filterRentals(all: Rental[], f: Filters, saved: string[]) {
       return false;
     if (
       loc &&
-      !(loc.length === 2
-        ? [h.state, h.city].some((s) => normalize(s) === loc)
-        : normalize([city(h), ...h.zipCodes].join(" ")).includes(loc))
+      !(/^\d{5}(-\d{4})?$/.test(loc)
+        ? h.zipCodes.some((zip) => zip.slice(0, 5) === loc.slice(0, 5))
+        : loc.length === 2
+          ? [h.state, h.city].some((s) => normalize(s) === loc)
+          : normalize(city(h)).includes(loc))
     )
       return false;
     const text = normalize(
-      [item.name, item.category, item.description, h.name, ...item.tags].join(
-        " ",
-      ),
+      [
+        item.name,
+        item.category,
+        item.description,
+        h.name,
+        searchableSpecs(item.specs),
+        ...item.tags,
+      ].join(" "),
     );
     return words.every((w) => text.includes(w));
   });
@@ -151,5 +178,11 @@ export function filterRentals(all: Rental[], f: Filters, saved: string[]) {
     );
   } else if (f.sort === "name")
     results.sort((a, b) => a.name.localeCompare(b.name));
+  else if (f.near)
+    results.sort(
+      (a, b) =>
+        miles(f.near!, a.host.coordinates!) -
+        miles(f.near!, b.host.coordinates!),
+    );
   return results;
 }

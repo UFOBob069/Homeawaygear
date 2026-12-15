@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Plans } from "@/components/Plans";
@@ -33,13 +34,20 @@ export default function Hosts() {
             </p>
           )}
           <Plans />
+          <p className="text-center mt-3">
+            Prices exclude applicable tax.{" "}
+            <Link href="/earnings" className="compareLink">
+              Compare what you keep →
+            </Link>
+          </p>
           <div className="hostNotes">
             <h2>Hosting on HomeAwayGear</h2>
             <details open>
               <summary>What does the listing fee cover?</summary>
               <p>
                 A public storefront, photos, a map pin, your handoff hours and
-                an inquiry inbox. Travelers can also email or call you. We don’t
+                an inquiry inbox. Travelers can send you a message without
+                seeing your email. Reply by email when you’re ready. We don’t
                 charge setup, booking or delivery fees.
               </p>
             </details>

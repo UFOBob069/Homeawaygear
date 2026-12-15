@@ -9,7 +9,6 @@ import {
   Heart,
   Mail,
   MapPin,
-  Phone,
   Store,
   Truck,
 } from "lucide-react";
@@ -148,13 +147,6 @@ export function Listing({
       (period ? " for " + period : "") +
       "? Could you confirm the total cost and handoff details?",
   );
-  const mail =
-    "mailto:" +
-    h.email +
-    "?subject=" +
-    encodeURIComponent(item.name + " inquiry") +
-    "&body=" +
-    encodeURIComponent(message);
   async function send(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -173,10 +165,15 @@ export function Listing({
             : "",
         }),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok)
+        throw new Error(
+          res.status === 429
+            ? "Please wait before sending more inquiries."
+            : "Couldn’t send. Please try again.",
+        );
       setSent(true);
-    } catch {
-      setError("Couldn’t send. Please try again or email the host directly.");
+    } catch (e) {
+      setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -196,18 +193,10 @@ export function Listing({
             </p>
           ) : (
             <>
-              <div className="direct">
-                <a href={mail}>
-                  <Mail size={16} />
-                  {h.email}
-                </a>
-                {h.phone && (
-                  <a href={"tel:" + h.phone}>
-                    <Phone size={16} />
-                    {h.phone}
-                  </a>
-                )}
-              </div>
+              <p>
+                The host can reply to your email. Your information goes only to
+                the host and HomeAwayGear.
+              </p>
               {sent ? (
                 <p role="status">
                   Your inquiry is in the host’s inbox. They can reply to you by
@@ -216,6 +205,12 @@ export function Listing({
               ) : (
                 <form onSubmit={send}>
                   <h3>Send an inquiry</h3>
+                  <input
+                    hidden
+                    tabIndex={-1}
+                    name="company_site"
+                    autoComplete="off"
+                  />
                   <label>
                     Your name
                     <input required name="name" maxLength={100} />
@@ -290,6 +285,16 @@ export function Listing({
               </span>
             </div>
             <p>{item.description}</p>
+            {!!Object.keys(item.specs || {}).length && (
+              <dl className="specDetails">
+                {Object.entries(item.specs || {}).map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <Link className="hostName" href={"/p/" + h.slug}>
               {h.logo ? <img alt="" src={h.logo} /> : <Store size={20} />}{" "}
               {h.name} <ArrowRight size={16} />

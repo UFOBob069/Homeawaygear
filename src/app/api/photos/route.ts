@@ -1,3 +1,4 @@
+import { usePostgres, key, sqlDB, countAction } from "@/lib/pg";
 import sharp from "sharp";
 import { route, owner, RequestError } from "@/lib/api";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -23,6 +24,14 @@ export const POST = route(async (req) => {
     throw new RequestError(
       "Choose a smaller photo in JPG, WebP or PNG format.",
     );
+  if (usePostgres) {
+    if ((await countAction("photo-" + uid, 86400000)) > 50)
+      throw new RequestError("Upload limit reached. Try again tomorrow.", 429);
+    const db = sqlDB(),
+      id = key();
+    await db`insert into hag.photos(id,owner_id,content) values(${id},${uid},${bytes})`;
+    return { url: "/api/photos/" + id };
+  }
   const db = getAdminDb();
   const ref = db.collection("photos").doc();
   const quota = db.collection("uploadCounts").doc(uid);

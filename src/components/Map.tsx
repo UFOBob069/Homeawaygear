@@ -1,7 +1,14 @@
 "use client";
 import { useRef, useEffect } from "react";
 import L from "leaflet";
-import { type Rental, type LocationPin, money, city } from "@/lib/directory";
+import {
+  type Rental,
+  type LocationPin,
+  money,
+  city,
+  method,
+  categories,
+} from "@/lib/directory";
 const attribution =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 export default function MapView({
@@ -55,28 +62,66 @@ export default function MapView({
       el.append(title);
       group.forEach((item) => {
         const btn = document.createElement("button");
-        btn.textContent =
-          item.name +
+        const photo = document.createElement("img");
+        photo.alt = "";
+        photo.src =
+          item.photos[0] ||
+          "/categories/" +
+            (categories.find(([label]) => label === item.category)?.[1] ||
+              "all") +
+            ".webp";
+        const details = document.createElement("span"),
+          name = document.createElement("b"),
+          caption = document.createElement("small");
+        name.textContent = item.name;
+        caption.textContent =
+          (item.price == null ? "Ask for price" : money(item.price) + "/day") +
           " · " +
-          (item.price == null ? "Ask" : money(item.price) + "/day");
+          method(item.host);
+        details.append(name, caption);
+        btn.append(photo, details);
         btn.onclick = () => onOpen?.(item);
         el.append(btn);
       });
-      const price = group[0].price;
-      const label =
-        group.length > 1
-          ? group.length + " items"
-          : price == null
-            ? "View"
-            : money(price);
+      const marker = document.createElement("div");
+      marker.className = "pinIcons";
+      const labels = [...new Set(group.map((i) => i.category))];
+      for (const label of labels.slice(0, 2)) {
+        const img = document.createElement("img");
+        img.src =
+          "/categories/" +
+          (categories.find((c) => c[0] === label)?.[1] || "all") +
+          ".webp";
+        img.alt = label;
+        marker.append(img);
+      }
+      if (group.length > 1) {
+        const count = document.createElement("b");
+        count.textContent = String(group.length);
+        marker.append(count);
+      }
       const icon = L.divIcon({
         className: "mapPin",
-        html: label,
-        iconSize: [76, 34],
+        html: marker,
+        iconSize: [labels.length > 1 ? 72 : 48, 48],
+        popupAnchor: [0, -20],
       });
-      L.marker(pin, { icon, title: city(group[0].host) })
+      const titleText =
+        city(group[0].host) +
+        " · " +
+        labels.join(", ") +
+        " · " +
+        group.length +
+        " " +
+        (group.length === 1 ? "item" : "items");
+      const mark = L.marker(pin, { icon, title: titleText, riseOnHover: true })
         .addTo(map)
-        .bindPopup(el);
+        .bindPopup(el, {
+          maxWidth: 255,
+          minWidth: 198,
+          autoPanPadding: [14, 22],
+        });
+      mark.getElement()?.setAttribute("aria-label", titleText);
     }
     if (pins.length)
       map.fitBounds(L.latLngBounds(pins), { padding: [50, 45], maxZoom: 12 });

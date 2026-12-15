@@ -1,3 +1,4 @@
+import { usePostgres, findHost } from "./pg";
 import { z } from "zod";
 import { getAdminAuth, getAdminDb } from "./firebase-admin";
 import type { Provider } from "@/types";
@@ -40,6 +41,11 @@ export async function owner(req: Request) {
 }
 export async function providerFor(req: Request) {
   const uid = await owner(req);
+  if (usePostgres) {
+    const provider = await findHost(uid);
+    if (!provider) throw new RequestError("Set up your storefront first.", 404);
+    return { ref: null, provider };
+  }
   const snap = await getAdminDb()
     .collection("providers")
     .where("uid", "==", uid)
@@ -52,7 +58,9 @@ export async function providerFor(req: Request) {
 export function route(fn: (req: Request) => Promise<unknown>) {
   return async (req: Request) => {
     try {
-      return Response.json(await fn(req));
+      return Response.json(await fn(req), {
+        headers: { "Cache-Control": "private, no-store" },
+      });
     } catch (e) {
       if (e instanceof RequestError)
         return Response.json({ error: e.message }, { status: e.status });

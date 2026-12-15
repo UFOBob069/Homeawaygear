@@ -1,3 +1,5 @@
+import { usePostgres } from "@/lib/pg";
+import { handleSubscription } from "@/lib/pg-billing";
 import type Stripe from "stripe";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { entitlement, getStripe, resourceId } from "@/lib/stripe";
@@ -76,12 +78,22 @@ export async function POST(req: Request) {
   try {
     const id = await subscriptionId(event);
     if (!id) return new Response(null, { status: 200 });
-    const db = getAdminDb(),
-      mirror = db.collection("subscriptions").doc(id);
     const sub = await stripe.subscriptions.retrieve(id, {
       expand: ["latest_invoice"],
     });
     const customer = resourceId(sub.customer);
+    if (!customer) return new Response(null, { status: 200 });
+    if (usePostgres) {
+      await handleSubscription(
+        sub,
+        customer,
+        event,
+        risks.includes(event.type),
+      );
+      return new Response(null, { status: 200 });
+    }
+    const db = getAdminDb(),
+      mirror = db.collection("subscriptions").doc(id);
     const match = await db
       .collection("providers")
       .where("stripeCustomerId", "==", customer)
