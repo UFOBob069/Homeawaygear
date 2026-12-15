@@ -1,4 +1,4 @@
-import { usePostgres, sqlDB, key } from "@/lib/pg";
+import { usePostgres, sqlDB, key, zipArray } from "@/lib/pg";
 import { z } from "zod";
 import { FieldValue } from "firebase-admin/firestore";
 import { imageUrl, owner, route } from "@/lib/api";
@@ -58,7 +58,7 @@ export const POST = route(async (req) => {
     const slug =
       (slugify(input.businessName) || "host") + "-" + key().slice(-8);
     const [r] =
-      await db`insert into hag.hosts(id,slug,profile,city,region,zips) values(${uid},${slug},${db.json(input)},${a.city},${a.state},${db.array(a.zipCodes.map((zip) => zip.trim().replace(/^(\d{5})-\d{4}$/, "$1")))}) on conflict(id) do update set profile=excluded.profile,city=excluded.city,region=excluded.region,zips=excluded.zips,updated_at=now() returning slug`;
+      await db`insert into hag.hosts(id,slug,profile,city,region,zips) values(${uid},${slug},${db.json(input)},${a.city},${a.state},${zipArray(a.zipCodes)}) on conflict(id) do update set profile=excluded.profile,city=excluded.city,region=excluded.region,zips=excluded.zips,updated_at=now() returning slug`;
     return { created: r.slug === slug };
   }
   const db = getAdminDb(),

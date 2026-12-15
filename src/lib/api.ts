@@ -78,6 +78,12 @@ export function route(fn: (req: Request) => Promise<unknown>) {
         "Request failed",
         new URL(req.url).pathname,
         e instanceof Error ? e.name : "Unknown",
+        e instanceof Error &&
+          "code" in e &&
+          typeof e.code === "string" &&
+          /^[A-Z0-9_]{2,26}$/.test(e.code)
+          ? e.code
+          : "",
       );
       return Response.json(
         { error: "Service unavailable. Please try again." },

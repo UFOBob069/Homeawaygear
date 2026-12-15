@@ -7,14 +7,26 @@ export async function hostRequest(
   method = "POST",
 ) {
   const token = await auth.currentUser?.getIdToken();
-  const res = await fetch("/api/" + path, {
-    method,
-    headers: {
-      Authorization: "Bearer " + token,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(data),
-  });
+  const send = () =>
+    fetch("/api/" + path, {
+      method,
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    });
+  let res = await send();
+  // The Postgres profile upsert is keyed by owner. Never replay gear creation or payments.
+  if (
+    pgBackend &&
+    path === "profile" &&
+    method === "POST" &&
+    res.status === 503
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 750));
+    res = await send();
+  }
   const body = await res.json();
   if (!res.ok) throw new Error(body.error || "Couldn’t save changes.");
   if (pgBackend) refreshDashboard();

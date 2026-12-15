@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import {supabaseCA} from "./supabase-ca";
+import { supabaseCA } from "./supabase-ca";
 import type { Provider, ProviderItem, Lead } from "@/types";
 import { randomBytes } from "node:crypto";
 import { limitFor } from "./plans";
@@ -18,7 +18,7 @@ export function sqlDB() {
   )
     throw new Error("Invalid Supabase hostname");
   return (pool ??= postgres(url.href, {
-    ssl: local ? false : { rejectUnauthorized: true,ca:supabaseCA },
+    ssl: local ? false : { rejectUnauthorized: true, ca: supabaseCA },
     prepare: false,
     max: 3,
     idle_timeout: 12,
@@ -28,6 +28,17 @@ export function sqlDB() {
 }
 export const key = () => randomBytes(10).toString("hex");
 type Row = Record<string, unknown>;
+
+// Build the text array on the server. On a cold connection postgres.js has not
+// learned the array type OIDs when it first constructs a query parameter.
+export function zipArray(zipCodes: string[]) {
+  const db = sqlDB();
+  const values = zipCodes.map((zip) =>
+    zip.trim().replace(/^(\d{5})-\d{4}$/, "$1"),
+  );
+  return db`array(select jsonb_array_elements_text(${db.json(values)}::jsonb))`;
+}
+
 function dates(r: Row) {
   return {
     createdAt: new Date(r.created_at as string).getTime(),

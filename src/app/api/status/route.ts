@@ -33,6 +33,10 @@ export async function GET() {
       directory,
       backend: usePostgres ? "supabase" : "firebase",
       billing: billing ? "configured" : "pending",
+      inquiryEmail:
+        process.env.RESEND_API_KEY && process.env.INQUIRY_FROM
+          ? "configured"
+          : "inbox-only",
     },
     { headers: { "Cache-Control": "no-store" } },
   );

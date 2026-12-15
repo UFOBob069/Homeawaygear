@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type Stripe from "stripe";
 import { handleSubscription, lockCheckout } from "../src/lib/pg-billing";
-import { key, sqlDB, putItem, findHost } from "../src/lib/pg";
+import { key, sqlDB, putItem, findHost, zipArray } from "../src/lib/pg";
 import { loadCatalog } from "../src/lib/catalog";
 
 // To run, apply the migration to a disposable loopback PostgreSQL database.
@@ -61,6 +61,10 @@ test(
         type: "customer.subscription.updated",
       }) as Stripe.Event;
     try {
+      const [codes] =
+        await db`select ${zipArray(["03201-1234", " 32801 "])} as zips, ${zipArray([])} as empty`;
+      assert.deepEqual(codes.zips, ["03201", "32801"]);
+      assert.deepEqual(codes.empty, []);
       await db`insert into hag.hosts(id,slug,profile,city,region,zips,customer) values(${uid},${slug},${db.json(host)},'Orlando','FL',array['32801'],${customer})`;
       const attempts = await Promise.allSettled([
         lockCheckout(uid, key(), 5),
