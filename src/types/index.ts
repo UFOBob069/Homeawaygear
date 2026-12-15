@@ -11,30 +11,26 @@ export type SubscriptionStatus =
   | "past_due"
   | "canceled"
   | "unpaid"
-  | "incomplete";
+  | "incomplete"
+  | "incomplete_expired"
+  | "paused";
 
 /** Lead lifecycle */
 export type LeadStatus = "new" | "contacted" | "closed";
 
-/** All gear categories available on the platform */
 export const CATEGORIES = [
-  "Family & Baby Gear",
-  "Beach & Outdoor Gear",
-  "Adventure & Travel Gear",
-  "Mobility & Accessibility",
-  "Comfort & Home Essentials",
-  "Events & Group Trips",
+  "Baby & kids",
+  "Beach",
+  "Water sports",
+  "Camping",
+  "Bikes",
+  "Winter sports",
+  "Mobility",
+  "Outdoors",
+  "Home",
+  "Photography",
+  "Events",
 ] as const;
-
-/** Category descriptions shown on the landing page */
-export const CATEGORY_DESCRIPTIONS: Record<(typeof CATEGORIES)[number], string> = {
-  "Family & Baby Gear": "Cribs, strollers, high chairs, toys, baby monitors",
-  "Beach & Outdoor Gear": "Beach chairs, umbrellas, wagons, coolers, paddleboards, kayaks",
-  "Adventure & Travel Gear": "Camping equipment, bikes, hiking packs, ski & snowboard gear",
-  "Mobility & Accessibility": "Wheelchairs, walkers, mobility scooters",
-  "Comfort & Home Essentials": "Fans, air purifiers, humidifiers, extra bedding",
-  "Events & Group Trips": "Lawn games, party equipment, group seating",
-};
 
 export type Category = (typeof CATEGORIES)[number];
 
@@ -55,6 +51,11 @@ export interface Provider {
     radiusMiles: number;
   };
   categories: Category[];
+  plan?: import("@/lib/plans").Plan | null;
+  handoff?: import("@/lib/directory").Handoff;
+  pickupHours?: string;
+  deliveryHours?: string;
+  coordinates?: import("@/lib/directory").LocationPin;
   deliveryNotes: string;
   contactEmail: string;
   contactPhone?: string;
@@ -75,7 +76,10 @@ export interface ProviderItem {
   name: string;
   description: string;
   photos: string[]; // Storage URLs
-  dailyPrice?: number; // optional for MVP
+  quantity?: number;
+  blockedFrom?: string;
+  blockedTo?: string;
+  dailyPrice?: number | null; // optional for MVP
   bundleTags: string[]; // e.g. ["beach-day", "family-camping"]
   createdAt: Timestamp;
   updatedAt: Timestamp;

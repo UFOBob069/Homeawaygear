@@ -1,162 +1,150 @@
-// ============================================================
-// POST /api/stripe/webhook
-//
-// Handles Stripe webhook events to keep subscription state in
-// Firestore in sync. This runs as a Next.js route handler
-// rather than a Firebase Function because it keeps the codebase
-// simpler and deploys on Vercel alongside the app.
-//
-// Handled events:
-//   - checkout.session.completed  → link subscription to provider
-//   - customer.subscription.created/updated/deleted → sync status
-//   - invoice.payment_failed → mark subscription as past_due
-// ============================================================
+import type Stripe from "stripe";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { entitlement, getStripe, resourceId } from "@/lib/stripe";
+import { getAdminDb } from "@/lib/firebase-admin";
 
-import { NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe";
-import { adminDb } from "@/lib/firebase-admin";
-import Stripe from "stripe";
-
-// Disable body parsing — Stripe needs the raw body for signature verification
-export const runtime = "nodejs";
-
-export async function POST(req: NextRequest) {
-  const body = await req.text();
-  const sig = req.headers.get("stripe-signature");
-
-  if (!sig) {
-    return NextResponse.json({ error: "Missing signature" }, { status: 400 });
-  }
-
-  let event: Stripe.Event;
-  try {
-    event = stripe.webhooks.constructEvent(
-      body,
-      sig,
-      process.env.STRIPE_WEBHOOK_SECRET!
-    );
-  } catch (err: any) {
-    console.error("Webhook signature verification failed:", err.message);
-    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
-  }
-
-  try {
-    switch (event.type) {
-      case "checkout.session.completed": {
-        const session = event.data.object as Stripe.Checkout.Session;
-        const providerId = session.metadata?.providerId;
-        if (providerId && session.subscription) {
-          const subscription = await stripe.subscriptions.retrieve(
-            session.subscription as string
-          );
-          await syncSubscription(providerId, subscription);
-        }
-        break;
-      }
-
-      case "customer.subscription.created":
-      case "customer.subscription.updated": {
-        const subscription = event.data.object as Stripe.Subscription;
-        const providerId = await findProviderByCustomer(
-          subscription.customer as string
-        );
-        if (providerId) {
-          await syncSubscription(providerId, subscription);
-        }
-        break;
-      }
-
-      case "customer.subscription.deleted": {
-        const subscription = event.data.object as Stripe.Subscription;
-        const providerId = await findProviderByCustomer(
-          subscription.customer as string
-        );
-        if (providerId) {
-          await adminDb.collection("providers").doc(providerId).update({
-            subscriptionStatus: "canceled",
-            published: false,
-          });
-          // Update subscription record
-          const subSnap = await adminDb
-            .collection("subscriptions")
-            .where("providerId", "==", providerId)
-            .limit(1)
-            .get();
-          if (!subSnap.empty) {
-            await subSnap.docs[0].ref.update({ status: "canceled" });
-          }
-        }
-        break;
-      }
-
-      case "invoice.payment_failed": {
-        const invoice = event.data.object as Stripe.Invoice;
-        const customerId = invoice.customer as string;
-        const providerId = await findProviderByCustomer(customerId);
-        if (providerId) {
-          await adminDb.collection("providers").doc(providerId).update({
-            subscriptionStatus: "past_due",
-            published: false, // Unpublish on payment failure
-          });
-        }
-        break;
+const risks = [
+  "charge.dispute.created",
+  "charge.refunded",
+  "radar.early_fraud_warning.created",
+];
+async function subscriptionId(event: Stripe.Event) {
+  const obj = event.data.object;
+  switch (event.type) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded":
+    case "checkout.session.async_payment_failed": {
+      const session = obj as Stripe.Checkout.Session;
+      if (
+        session.mode !== "subscription" ||
+        (session.payment_status === "unpaid" &&
+          event.type !== "checkout.session.async_payment_failed")
+      )
+        return;
+      return resourceId(session.subscription);
+    }
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted":
+    case "customer.subscription.paused":
+    case "customer.subscription.resumed":
+      return (obj as Stripe.Subscription).id;
+    case "invoice.paid":
+    case "invoice.payment_failed":
+      return resourceId(
+        (obj as Stripe.Invoice).parent?.subscription_details?.subscription,
+      );
+    case "charge.dispute.created":
+    case "charge.refunded":
+    case "radar.early_fraud_warning.created": {
+      const stripe = getStripe();
+      const charge =
+        event.type === "charge.refunded"
+          ? (obj as Stripe.Charge)
+          : await stripe.charges.retrieve(
+              resourceId((obj as Stripe.Dispute).charge)!,
+            );
+      const intent = resourceId(charge.payment_intent);
+      if (!intent) return;
+      const payments = await stripe.invoicePayments.list({
+        payment: { type: "payment_intent", payment_intent: intent },
+        expand: ["data.invoice"],
+      });
+      for (const payment of payments.data) {
+        const inv = payment.invoice as Stripe.Invoice;
+        const sub = resourceId(inv.parent?.subscription_details?.subscription);
+        if (sub) return sub;
       }
     }
-  } catch (err) {
-    console.error("Webhook handler error:", err);
-    return NextResponse.json({ error: "Handler failed" }, { status: 500 });
-  }
-
-  return NextResponse.json({ received: true });
-}
-
-// ---- Helpers ----
-
-/** Sync a Stripe subscription to Firestore provider + subscriptions collection */
-async function syncSubscription(
-  providerId: string,
-  subscription: Stripe.Subscription
-) {
-  const isActive =
-    subscription.status === "active" || subscription.status === "trialing";
-
-  // Update provider document
-  await adminDb.collection("providers").doc(providerId).update({
-    stripeSubscriptionId: subscription.id,
-    subscriptionStatus: subscription.status,
-    published: isActive,
-  });
-
-  // Upsert subscription record
-  const subSnap = await adminDb
-    .collection("subscriptions")
-    .where("providerId", "==", providerId)
-    .limit(1)
-    .get();
-
-  const subData = {
-    providerId,
-    stripeCustomerId: subscription.customer as string,
-    stripeSubscriptionId: subscription.id,
-    status: subscription.status,
-    currentPeriodEnd: new Date((subscription as any).current_period_end * 1000),
-  };
-
-  if (subSnap.empty) {
-    await adminDb.collection("subscriptions").add(subData);
-  } else {
-    await subSnap.docs[0].ref.update(subData);
   }
 }
 
-/** Find provider document by Stripe customer ID */
-async function findProviderByCustomer(
-  customerId: string
-): Promise<string | null> {
-  const snap = await adminDb
-    .collection("providers")
-    .where("stripeCustomerId", "==", customerId)
-    .limit(1)
-    .get();
-  return snap.empty ? null : snap.docs[0].id;
+export async function POST(req: Request) {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET,
+    signature = req.headers.get("stripe-signature");
+  if (!secret || !process.env.STRIPE_SECRET_KEY)
+    return new Response(null, { status: 503 });
+  if (!signature) return new Response(null, { status: 400 });
+  const stripe = getStripe();
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(await req.text(), signature, secret);
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  try {
+    const id = await subscriptionId(event);
+    if (!id) return new Response(null, { status: 200 });
+    const db = getAdminDb(),
+      mirror = db.collection("subscriptions").doc(id);
+    const sub = await stripe.subscriptions.retrieve(id, {
+      expand: ["latest_invoice"],
+    });
+    const customer = resourceId(sub.customer);
+    const match = await db
+      .collection("providers")
+      .where("stripeCustomerId", "==", customer)
+      .limit(1)
+      .get();
+    if (match.empty) return new Response(null, { status: 200 });
+    const ref = match.docs[0].ref;
+    if (risks.includes(event.type)) {
+      // Queue a review for the operator, without cancelling on a partial refund or a warning.
+      const review = db.collection("billingReviews").doc(event.id);
+      await db.runTransaction(async (tx) => {
+        if (!(await tx.get(review)).exists)
+          tx.create(review, {
+            providerId: ref.id,
+            subscriptionId: id,
+            event: event.type,
+            status: "open",
+            at: FieldValue.serverTimestamp(),
+          });
+      });
+    } else {
+      const access = entitlement(sub);
+      await db.runTransaction(async (tx) => {
+        const host = await tx.get(ref),
+          last = await tx.get(mirror);
+        if (
+          host.get("stripeCustomerId") !== customer ||
+          last.get("eventTime") > event.created
+        )
+          return;
+        const current = host.get("stripeSubscriptionId");
+        if (current && current !== id) {
+          const currentSub = await tx.get(
+            db.collection("subscriptions").doc(current),
+          );
+          if (
+            (currentSub.get("created") || 0) >= sub.created ||
+            ["canceled", "incomplete_expired"].includes(sub.status)
+          )
+            return;
+        }
+        tx.set(mirror, {
+          stripeSubscriptionId: id,
+          providerId: ref.id,
+          stripeCustomerId: customer,
+          created: sub.created,
+          status: sub.status,
+          plan: access.plan,
+          eventTime: event.created,
+          currentPeriodEnd: Timestamp.fromMillis(
+            sub.items.data[0].current_period_end * 1000,
+          ),
+        });
+        tx.update(ref, {
+          ...access,
+          stripeSubscriptionId: id,
+          subscriptionStatus: sub.status,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      });
+    }
+    return new Response(null, { status: 200 });
+  } catch {
+    console.error("Stripe event retry requested", event.id);
+    return new Response(null, { status: 500 });
+  }
 }

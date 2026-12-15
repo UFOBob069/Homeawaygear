@@ -25,7 +25,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
       />
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
-  )
+  ),
 );
 
 Textarea.displayName = "Textarea";

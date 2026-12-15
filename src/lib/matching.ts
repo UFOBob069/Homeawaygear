@@ -18,7 +18,7 @@ import { Category, Provider, ProviderItem, ProviderMatch } from "@/types";
 export function rankProviders(
   providers: Provider[],
   items: ProviderItem[],
-  requestedCategories: Category[]
+  requestedCategories: Category[],
 ): ProviderMatch[] {
   if (requestedCategories.length === 0) return [];
 
@@ -36,10 +36,10 @@ export function rankProviders(
     // Which requested categories does this provider cover?
     const providerCategorySet = new Set(provider.categories);
     const coveredCategories = requestedCategories.filter((c) =>
-      providerCategorySet.has(c)
+      providerCategorySet.has(c),
     );
     const missingCategories = requestedCategories.filter(
-      (c) => !providerCategorySet.has(c)
+      (c) => !providerCategorySet.has(c),
     );
 
     // Base score: percentage of categories covered (0–80)
@@ -59,19 +59,23 @@ export function rankProviders(
     for (const cats of Array.from(tagMap.values())) {
       // Only count tags that span requested categories
       const relevantCount = [...cats].filter((c) =>
-        requestedCategories.includes(c)
+        requestedCategories.includes(c),
       ).length;
       maxTagSpread = Math.max(maxTagSpread, relevantCount);
     }
-    const bundleBonus = requestedCategories.length > 0
-      ? Math.min(10, (maxTagSpread / requestedCategories.length) * 10)
-      : 0;
+    const bundleBonus =
+      requestedCategories.length > 0
+        ? Math.min(10, (maxTagSpread / requestedCategories.length) * 10)
+        : 0;
 
     // Variety bonus (0–10): average items per covered category
     const itemsPerCat = new Map<Category, number>();
     for (const item of providerItems) {
       if (coveredCategories.includes(item.category)) {
-        itemsPerCat.set(item.category, (itemsPerCat.get(item.category) || 0) + 1);
+        itemsPerCat.set(
+          item.category,
+          (itemsPerCat.get(item.category) || 0) + 1,
+        );
       }
     }
     const avgItems =
@@ -83,7 +87,7 @@ export function rankProviders(
     const varietyBonus = Math.min(10, (avgItems / 3) * 10);
 
     const coverageScore = Math.round(
-      Math.min(100, baseScore + bundleBonus + varietyBonus)
+      Math.min(100, baseScore + bundleBonus + varietyBonus),
     );
 
     return {

@@ -1,65 +1,101 @@
-// ============================================================
-// POST /api/stripe/create-checkout-session
-//
-// Creates a Stripe Checkout session for provider subscription.
-// Expects { providerId } in the request body.
-// ============================================================
+import {
+  getStripe,
+  billingUrl,
+  checkedPrice,
+  integrationId,
+} from "@/lib/stripe";
+import { providerFor, route, RequestError } from "@/lib/api";
+import { getAdminDb } from "@/lib/firebase-admin";
+import { isPlan, limitFor } from "@/lib/plans";
+import { randomUUID } from "node:crypto";
 
-import { NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe";
-import { adminDb } from "@/lib/firebase-admin";
+export const POST = route(async (req) => {
+  const { ref, provider } = await providerFor(req);
+  const { plan } = await req.json();
+  if (!isPlan(plan)) throw new RequestError("Choose a valid plan.");
+  const stripe = getStripe(),
+    db = getAdminDb(),
+    base = billingUrl();
+  const price = await checkedPrice(plan);
+  const limit = limitFor(plan);
+  if (
+    Number.isFinite(limit) &&
+    (
+      await db
+        .collection("providerItems")
+        .where("providerId", "==", ref.id)
+        .limit(limit + 1)
+        .get()
+    ).size > limit
+  )
+    throw new RequestError("Choose a plan that fits your inventory.", 409);
 
-export async function POST(req: NextRequest) {
+  // Serialise different tabs and plan choices, and reuse or expire an open checkout.
+  const lock = db.collection("billingLocks").doc(ref.id);
+  const attempt = randomUUID();
+  const previous = await db.runTransaction(async (tx) => {
+    const doc = await tx.get(lock);
+    if (doc.get("until") > Date.now())
+      throw new RequestError(
+        "Checkout is already opening. Try again shortly.",
+        409,
+      );
+    tx.set(lock, { attempt, until: Date.now() + 120000 }, { merge: true });
+    return doc.get("session") as string | undefined;
+  });
+  let sessionId = previous;
   try {
-    const { providerId } = await req.json();
-    if (!providerId) {
-      return NextResponse.json({ error: "Missing providerId" }, { status: 400 });
+    let customer = provider.stripeCustomerId;
+    if (!customer) {
+      const created = await stripe.customers.create(
+        { email: provider.contactEmail, metadata: { providerId: ref.id } },
+        { idempotencyKey: "host-" + ref.id },
+      );
+      customer = created.id;
+      await ref.update({ stripeCustomerId: customer });
     }
-
-    // Look up provider
-    const provDoc = await adminDb.collection("providers").doc(providerId).get();
-    if (!provDoc.exists) {
-      return NextResponse.json({ error: "Provider not found" }, { status: 404 });
-    }
-    const provider = provDoc.data()!;
-
-    // Reuse existing Stripe customer or create new one
-    let customerId = provider.stripeCustomerId;
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: provider.contactEmail,
-        metadata: { providerId, firebaseUid: provider.uid },
-      });
-      customerId = customer.id;
-      await adminDb.collection("providers").doc(providerId).update({
-        stripeCustomerId: customerId,
-      });
-    }
-
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-
-    // Create checkout session
-    const session = await stripe.checkout.sessions.create({
-      customer: customerId,
-      mode: "subscription",
-      payment_method_types: ["card"],
-      line_items: [
-        {
-          price: process.env.STRIPE_PRICE_ID!,
-          quantity: 1,
-        },
-      ],
-      success_url: `${appUrl}/dashboard?subscribed=true`,
-      cancel_url: `${appUrl}/dashboard/billing`,
-      metadata: { providerId },
+    const subs = await stripe.subscriptions.list({
+      customer,
+      status: "all",
+      limit: 100,
     });
-
-    return NextResponse.json({ url: session.url });
-  } catch (err: any) {
-    console.error("Checkout session error:", err);
-    return NextResponse.json(
-      { error: err.message || "Internal error" },
-      { status: 500 }
+    if (
+      subs.data.some(
+        (sub) => !["canceled", "incomplete_expired"].includes(sub.status),
+      )
+    )
+      throw new RequestError(
+        "Manage your existing subscription in Billing.",
+        409,
+      );
+    if (previous) {
+      const old = await stripe.checkout.sessions.retrieve(previous, {
+        expand: ["line_items"],
+      });
+      if (old.status === "open") {
+        if (old.line_items?.data[0]?.price?.id === price && old.url)
+          return { url: old.url };
+        await stripe.checkout.sessions.expire(previous);
+      }
+    }
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: "subscription",
+        customer,
+        client_reference_id: ref.id,
+        line_items: [{ price, quantity: 1 }],
+        integration_identifier: integrationId(),
+        success_url: base + "?success=1",
+        cancel_url: base + "?canceled=1",
+      },
+      { idempotencyKey: attempt },
     );
+    sessionId = session.id;
+    return { url: session.url };
+  } finally {
+    await db.runTransaction(async (tx) => {
+      if ((await tx.get(lock)).get("attempt") === attempt)
+        tx.set(lock, { until: 0, session: sessionId || null });
+    });
   }
-}
+});

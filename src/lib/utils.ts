@@ -24,6 +24,10 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 /** Pluralize a word */
-export function pluralize(count: number, singular: string, plural?: string): string {
+export function pluralize(
+  count: number,
+  singular: string,
+  plural?: string,
+): string {
   return count === 1 ? singular : plural || `${singular}s`;
 }

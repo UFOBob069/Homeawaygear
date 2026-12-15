@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/dm-sans/index.css";
+import "@fontsource-variable/manrope/index.css";
+import "leaflet/dist/leaflet.css";
+import "react-day-picker/style.css";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
-
 export const metadata: Metadata = {
-  title: "HomeAwayGear — Rent Outdoor Gear at Your Destination",
+  title: "HomeAwayGear | Rent travel gear from local hosts",
   description:
-    "Find one local provider who covers all the outdoor gear you need for your trip. Camping, beach, skiing, and more.",
+    "Find baby gear, beach chairs, surfboards, bikes and more at your destination. Talk directly to local hosts and arrange pickup or delivery.",
 };
-
 export default function RootLayout({
   children,
 }: {
@@ -15,8 +17,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="font-sans antialiased">
-        <Toaster position="top-right" />
+      <body className="antialiased">
+        <Toaster position="bottom-center" />
         {children}
       </body>
     </html>

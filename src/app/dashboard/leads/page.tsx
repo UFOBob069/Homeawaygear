@@ -41,29 +41,34 @@ export default function LeadsPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-gray-900">Leads Inbox</h1>
+      <h1 className="text-2xl font-bold text-gray-900">Traveler inquiries</h1>
       <p className="text-sm text-gray-600">
-        {leads.filter((l) => l.status === "new").length} new,{" "}
-        {leads.length} total
+        {leads.filter((l) => l.status === "new").length} new, {leads.length}{" "}
+        total
       </p>
 
       {sorted.length === 0 ? (
         <div className="mt-8 rounded-lg border bg-white p-12 text-center">
-          <p className="text-gray-600">No leads yet. They&apos;ll appear here when customers request quotes.</p>
+          <p className="text-gray-600">
+            No leads yet. They&apos;ll appear here when customers request
+            quotes.
+          </p>
         </div>
       ) : (
         <div className="mt-6 space-y-4">
           {sorted.map((lead) => (
             <div
               key={lead.id}
-              className={`rounded-lg border bg-white p-6 shadow-sm ${
+              className={`rounded-lg border bg-white p-5 shadow-sm break-words ${
                 lead.status === "new" ? "border-l-4 border-l-blue-500" : ""
               }`}
             >
-              <div className="flex items-start justify-between">
+              <div className="flex flex-wrap items-start justify-between">
                 <div>
                   <div className="flex items-center gap-3">
-                    <h3 className="font-semibold text-gray-900">{lead.customerName}</h3>
+                    <h3 className="font-semibold text-gray-900">
+                      {lead.customerName}
+                    </h3>
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                         STATUS_STYLES[lead.status]
@@ -72,9 +77,15 @@ export default function LeadsPage() {
                       {lead.status}
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-3 text-sm text-gray-500">
+                  <div className="mt-1 flex flex-wrap gap-3 text-sm text-gray-500 break-all">
                     <span className="flex items-center gap-1">
-                      <Mail className="h-3.5 w-3.5" /> {lead.customerEmail}
+                      <Mail className="h-3.5 w-3.5" />{" "}
+                      <a
+                        className="underline"
+                        href={"mailto:" + lead.customerEmail}
+                      >
+                        {lead.customerEmail}
+                      </a>
                     </span>
                     {lead.destination && (
                       <span className="flex items-center gap-1">
@@ -114,7 +125,10 @@ export default function LeadsPage() {
 
               <div className="mt-4 flex gap-2">
                 {lead.status === "new" && (
-                  <Button size="sm" onClick={() => updateStatus(lead.id, "contacted")}>
+                  <Button
+                    size="sm"
+                    onClick={() => updateStatus(lead.id, "contacted")}
+                  >
                     Mark Contacted
                   </Button>
                 )}

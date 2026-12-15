@@ -6,12 +6,7 @@
 
 import { useState, useEffect } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import {
-  collection,
-  query,
-  where,
-  onSnapshot,
-} from "firebase/firestore";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { Provider, ProviderItem, Lead } from "@/types";
 
@@ -33,28 +28,31 @@ export function useAuth() {
 
 /** Fetch the provider document owned by the current user */
 export function useProvider(uid: string | undefined) {
-  const [provider, setProvider] = useState<Provider | null>(null);
-  const [loading, setLoading] = useState(true);
-
+  const [result, setResult] = useState<{
+    uid: string;
+    profile: Provider | null;
+    error?: boolean;
+  }>();
   useEffect(() => {
-    if (!uid) {
-      setLoading(false);
-      return;
-    }
+    if (!uid) return;
     const q = query(collection(db, "providers"), where("uid", "==", uid));
-    const unsub = onSnapshot(q, (snap) => {
-      if (!snap.empty) {
+    return onSnapshot(
+      q,
+      (snap) => {
         const d = snap.docs[0];
-        setProvider({ id: d.id, ...d.data() } as Provider);
-      } else {
-        setProvider(null);
-      }
-      setLoading(false);
-    });
-    return unsub;
+        setResult({
+          uid,
+          profile: d ? ({ ...d.data(), id: d.id } as Provider) : null,
+        });
+      },
+      () => setResult({ uid, profile: null, error: true }),
+    );
   }, [uid]);
-
-  return { provider, loading };
+  return {
+    provider: result?.uid === uid ? result?.profile || null : null,
+    loading: !!uid && result?.uid !== uid,
+    error: result?.uid === uid && result?.error,
+  };
 }
 
 /** Fetch items for a specific provider */
@@ -69,11 +67,11 @@ export function useProviderItems(providerId: string | undefined) {
     }
     const q = query(
       collection(db, "providerItems"),
-      where("providerId", "==", providerId)
+      where("providerId", "==", providerId),
     );
     const unsub = onSnapshot(q, (snap) => {
       setItems(
-        snap.docs.map((d) => ({ id: d.id, ...d.data() } as ProviderItem))
+        snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ProviderItem),
       );
       setLoading(false);
     });
@@ -95,12 +93,10 @@ export function useLeads(providerId: string | undefined) {
     }
     const q = query(
       collection(db, "leads"),
-      where("providerId", "==", providerId)
+      where("providerId", "==", providerId),
     );
     const unsub = onSnapshot(q, (snap) => {
-      setLeads(
-        snap.docs.map((d) => ({ id: d.id, ...d.data() } as Lead))
-      );
+      setLeads(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Lead));
       setLoading(false);
     });
     return unsub;

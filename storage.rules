@@ -1,13 +1,12 @@
 rules_version = '2';
 service firebase.storage {
-  match /b/{bucket}/o {
-    // Provider images: only the owning user can upload, anyone can read
-    match /providers/{uid}/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth != null
-                   && request.auth.uid == uid
-                   && request.resource.size < 5 * 1024 * 1024  // max 5MB
-                   && request.resource.contentType.matches('image/.*');
-    }
+ match /b/{bucket}/o {
+  match /providers/{uid}/{allPaths=**} {
+   allow read: if true;
+   allow create, update: if request.auth != null && request.auth.uid == uid
+      && request.resource.size < 5 * 1024 * 1024
+      && request.resource.contentType.matches('image/(jpeg|png|webp)');
+   allow delete: if request.auth != null && request.auth.uid == uid;
   }
+ }
 }

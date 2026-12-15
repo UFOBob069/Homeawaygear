@@ -1,0 +1,316 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  Mail,
+  MapPin,
+  Phone,
+  Store,
+  Truck,
+} from "lucide-react";
+import {
+  method,
+  city,
+  money,
+  categories,
+  type Host,
+  type Rental,
+  type Filters,
+} from "@/lib/directory";
+import { Modal } from "./ui/Modal";
+import { dates } from "./Search";
+
+export function Photo({ item, index = 0 }: { item: Rental; index?: number }) {
+  const [error, setError] = useState("");
+  const src = item.photos[index];
+  return src && src !== error ? (
+    <img
+      src={src}
+      loading="lazy"
+      alt={item.name}
+      onError={() => setError(src)}
+    />
+  ) : (
+    <img
+      className="fallback"
+      alt={item.category}
+      src={
+        "/categories/" +
+        (categories.find(([c]) => c === item.category)?.[1] || "all") +
+        ".webp"
+      }
+    />
+  );
+}
+type Props = { item: Rental; saved: boolean; toggle: () => void };
+function Save({ item, saved, toggle }: Props) {
+  return (
+    <button
+      className={"circle favorite " + (saved ? "on" : "")}
+      aria-label={(saved ? "Unsave " : "Save ") + item.name}
+      aria-pressed={saved}
+      onClick={toggle}
+    >
+      <Heart
+        strokeWidth={2.2}
+        size={19}
+        fill={saved ? "currentColor" : "none"}
+      />
+    </button>
+  );
+}
+export function Price({ item }: { item: Rental }) {
+  return item.price == null ? (
+    <b>Ask for price</b>
+  ) : (
+    <>
+      <b>{money(item.price)}</b> <span>/ day</span>
+    </>
+  );
+}
+export function Card({ open, ...props }: Props & { open: () => void }) {
+  const { item } = props;
+  return (
+    <article className="rental">
+      <button className="cardButton" onClick={open}>
+        <div className="photo">
+          <Photo item={item} />
+          {item.host.handoff !== "ask" && (
+            <span className="badge">
+              {item.host.handoff === "pickup" ? <Store /> : <Truck />}
+              {item.host.handoff === "pickup"
+                ? "Pickup only"
+                : item.host.handoff === "both"
+                  ? "Delivery available"
+                  : "Delivery only"}
+            </span>
+          )}
+        </div>
+        <h3>{item.name}</h3>
+        <div className="location">
+          <MapPin size={15} />
+          {city(item.host)}
+        </div>
+        <div className="price">
+          <Price item={item} />
+        </div>
+      </button>
+      <Save {...props} />
+    </article>
+  );
+}
+export function HandoffInfo({ host: h }: { host: Host }) {
+  return (
+    <div className="handoff">
+      {h.handoff === "ask" && (
+        <span>Ask the host about pickup and delivery.</span>
+      )}
+      {(h.handoff === "pickup" || h.handoff === "both") && (
+        <div>
+          <Store size={18} />
+          <b>Pickup</b>
+          {h.pickupHours || "By arrangement"}
+        </div>
+      )}
+      {(h.handoff === "delivery" || h.handoff === "both") && (
+        <div>
+          <Truck size={18} />
+          <b>Delivery</b>
+          {h.deliveryHours || "By arrangement"}
+        </div>
+      )}
+      {h.notes && <p>{h.notes}</p>}
+    </div>
+  );
+}
+export function Listing({
+  filters,
+  close,
+  ...props
+}: Props & { filters: Filters; close: () => void }) {
+  const { item } = props,
+    h = item.host;
+  const [idx, setIdx] = useState(0),
+    [contact, setContact] = useState(false),
+    [sent, setSent] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const period = dates(filters);
+  const [message, setMessage] = useState(
+    "Hi! Is your " +
+      item.name +
+      " available" +
+      (period ? " for " + period : "") +
+      "? Could you confirm the total cost and handoff details?",
+  );
+  const mail =
+    "mailto:" +
+    h.email +
+    "?subject=" +
+    encodeURIComponent(item.name + " inquiry") +
+    "&body=" +
+    encodeURIComponent(message);
+  async function send(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/inquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...Object.fromEntries(new FormData(e.currentTarget)),
+          providerId: h.id,
+          itemId: item.id,
+          destination: filters.where || city(h),
+          dates: filters.from
+            ? [filters.from, filters.to].filter(Boolean).join(" – ")
+            : "",
+        }),
+      });
+      if (!res.ok) throw new Error();
+      setSent(true);
+    } catch {
+      setError("Couldn’t send. Please try again or email the host directly.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal label={item.name} onClose={close} wide>
+      {contact ? (
+        <div className="pad inquiry">
+          <button className="back" onClick={() => setContact(false)}>
+            <ArrowLeft size={17} /> {item.name}
+          </button>
+          <h2>Contact {h.name}</h2>
+          {h.sample ? (
+            <p>
+              This is a sample listing. Contact options are available on real
+              host listings.
+            </p>
+          ) : (
+            <>
+              <div className="direct">
+                <a href={mail}>
+                  <Mail size={16} />
+                  {h.email}
+                </a>
+                {h.phone && (
+                  <a href={"tel:" + h.phone}>
+                    <Phone size={16} />
+                    {h.phone}
+                  </a>
+                )}
+              </div>
+              {sent ? (
+                <p role="status">
+                  Your inquiry is in the host’s inbox. They can reply to you by
+                  email. No booking has been made.
+                </p>
+              ) : (
+                <form onSubmit={send}>
+                  <h3>Send an inquiry</h3>
+                  <label>
+                    Your name
+                    <input required name="name" maxLength={100} />
+                  </label>
+                  <label>
+                    Reply email
+                    <input type="email" required name="email" maxLength={254} />
+                  </label>
+                  <label>
+                    Message
+                    <textarea
+                      name="message"
+                      required
+                      maxLength={2000}
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      rows={4}
+                    />
+                  </label>
+                  {error && <p role="alert">{error}</p>}
+                  <button className="action" disabled={busy}>
+                    {busy ? "Sending…" : "Send to host"}
+                    <ArrowRight size={18} />
+                  </button>
+                </form>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="detail">
+          <div className="gallery">
+            <Photo item={item} index={idx} />
+            <Save {...props} />
+            {item.photos.length > 1 && (
+              <div className="photoControls">
+                <button
+                  className="circle"
+                  aria-label="Previous image"
+                  onClick={() =>
+                    setIdx((idx + item.photos.length - 1) % item.photos.length)
+                  }
+                >
+                  <ChevronLeft />
+                </button>
+                <button
+                  className="circle"
+                  aria-label="Next image"
+                  onClick={() => setIdx((idx + 1) % item.photos.length)}
+                >
+                  <ChevronRight />
+                </button>
+              </div>
+            )}
+          </div>
+          <div className="pad">
+            <small>
+              {h.sample ? "Sample listing · " : ""}
+              {item.category}
+            </small>
+            <h2>{item.name}</h2>
+            <div className="location">
+              <MapPin size={16} />
+              {city(h)} · {method(h)}
+            </div>
+            <div className="price">
+              <Price item={item} />{" "}
+              <span>
+                {" "}
+                · {item.quantity} {item.quantity === 1 ? "unit" : "units"}{" "}
+                listed
+              </span>
+            </div>
+            <p>{item.description}</p>
+            <Link className="hostName" href={"/p/" + h.slug}>
+              {h.logo ? <img alt="" src={h.logo} /> : <Store size={20} />}{" "}
+              {h.name} <ArrowRight size={16} />
+            </Link>
+            <HandoffInfo host={h} />
+            {item.blockedFrom && (
+              <p>
+                Unavailable {item.blockedFrom} – {item.blockedTo}
+              </p>
+            )}
+            <button className="action" onClick={() => setContact(true)}>
+              <Mail size={18} />
+              Contact host
+            </button>
+            <p className="fine">
+              Confirm availability{period ? " for " + period : ""} and pay the
+              host directly. HomeAwayGear doesn’t process rentals.
+            </p>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}

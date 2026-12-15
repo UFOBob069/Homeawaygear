@@ -32,19 +32,19 @@ export default function DashboardOverview() {
 
   const stats = [
     {
-      label: "Items Listed",
+      label: "Gear types",
       value: items.length,
       icon: Package,
       href: "/dashboard/items",
     },
     {
-      label: "Total Leads",
+      label: "Inquiries",
       value: leads.length,
       icon: Inbox,
       href: "/dashboard/leads",
     },
     {
-      label: "New Leads",
+      label: "New inquiries",
       value: newLeads,
       icon: Inbox,
       href: "/dashboard/leads",
@@ -63,19 +63,27 @@ export default function DashboardOverview() {
             : "bg-yellow-50 border border-yellow-200"
         }`}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap gap-4 items-center justify-between">
           <div className="flex items-center gap-3">
-            <Eye className={`h-5 w-5 ${isPublished ? "text-emerald-600" : "text-yellow-600"}`} />
+            <Eye
+              className={`h-5 w-5 ${isPublished ? "text-emerald-600" : "text-yellow-600"}`}
+            />
             <div>
-              <p className={`font-medium ${isPublished ? "text-emerald-800" : "text-yellow-800"}`}>
-                {isPublished ? "Your storefront is live" : "Your storefront is unpublished"}
+              <p
+                className={`font-medium ${isPublished ? "text-emerald-800" : "text-yellow-800"}`}
+              >
+                {isPublished
+                  ? "Your storefront is live"
+                  : "Your storefront is unpublished"}
               </p>
-              <p className={`text-sm ${isPublished ? "text-emerald-600" : "text-yellow-600"}`}>
+              <p
+                className={`text-sm ${isPublished ? "text-emerald-600" : "text-yellow-600"}`}
+              >
                 {isPublished
                   ? `Visible at homeawaygear.com/p/${provider.slug}`
                   : subStatus
-                  ? "Your subscription has lapsed. Please update billing."
-                  : "Subscribe to publish your storefront and appear in search."}
+                    ? "Your subscription has lapsed. Please update billing."
+                    : "Subscribe to publish your storefront and appear in search."}
               </p>
             </div>
           </div>
@@ -109,20 +117,24 @@ export default function DashboardOverview() {
 
       {/* Quick links */}
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        <Link
-          href={`/p/${provider.slug}`}
-          className="rounded-lg border bg-white p-4 hover:shadow-md transition"
-          target="_blank"
-        >
-          <p className="font-medium text-gray-900">View Public Storefront</p>
-          <p className="text-sm text-gray-500">See what customers see</p>
-        </Link>
+        {isPublished && (
+          <Link
+            href={`/p/${provider.slug}`}
+            className="rounded-lg border bg-white p-4 hover:shadow-md transition"
+            target="_blank"
+          >
+            <p className="font-medium text-gray-900">View Public Storefront</p>
+            <p className="text-sm text-gray-500">See what travelers see</p>
+          </Link>
+        )}
         <Link
           href="/dashboard/storefront"
           className="rounded-lg border bg-white p-4 hover:shadow-md transition"
         >
           <p className="font-medium text-gray-900">Edit Storefront</p>
-          <p className="text-sm text-gray-500">Update profile, images, and details</p>
+          <p className="text-sm text-gray-500">
+            Update profile, images, and details
+          </p>
         </Link>
       </div>
     </div>

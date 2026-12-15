@@ -1,239 +1,253 @@
 "use client";
-
-import { useState, useEffect } from "react";
-import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { db, storage } from "@/lib/firebase";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useAuth, useProvider } from "@/lib/hooks";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Textarea } from "@/components/ui/Textarea";
-import { CATEGORIES, Category } from "@/types";
+import { hostRequest, upload } from "@/lib/host-client";
+import { type LocationPin, categorize } from "@/lib/directory";
+import { CATEGORIES, type Provider } from "@/types";
 import toast from "react-hot-toast";
+const MapView = dynamic(() => import("@/components/Map"), { ssr: false });
 
-export default function StorefrontEditPage() {
-  const { user } = useAuth();
-  const { provider, loading } = useProvider(user?.uid);
-  const [saving, setSaving] = useState(false);
-
-  const [form, setForm] = useState({
-    businessName: "",
-    description: "",
-    city: "",
-    state: "",
-    zipCodes: "",
-    radiusMiles: 25,
-    categories: [] as Category[],
-    deliveryNotes: "",
-    contactEmail: "",
-    contactPhone: "",
-    pricingStyle: "daily",
-  });
-
-  // Populate form when provider loads
-  useEffect(() => {
-    if (provider) {
-      setForm({
-        businessName: provider.businessName,
-        description: provider.description,
-        city: provider.serviceArea.city,
-        state: provider.serviceArea.state,
-        zipCodes: provider.serviceArea.zipCodes.join(", "),
-        radiusMiles: provider.serviceArea.radiusMiles,
-        categories: provider.categories,
-        deliveryNotes: provider.deliveryNotes,
-        contactEmail: provider.contactEmail,
-        contactPhone: provider.contactPhone || "",
-        pricingStyle: provider.pricingStyle,
-      });
-    }
-  }, [provider]);
-
-  const update = (field: string, value: any) =>
-    setForm((prev) => ({ ...prev, [field]: value }));
-
-  const toggleCategory = (cat: Category) => {
-    setForm((prev) => ({
-      ...prev,
-      categories: prev.categories.includes(cat)
-        ? prev.categories.filter((c) => c !== cat)
-        : [...prev.categories, cat],
-    }));
-  };
-
-  const handleImageUpload = async (file: File, type: "logo" | "hero") => {
-    if (!provider || !user) return;
+export default function Storefront() {
+  const { user } = useAuth(),
+    { provider, loading } = useProvider(user?.uid);
+  return user && !loading ? (
+    <Profile provider={provider} email={user.email || ""} />
+  ) : null;
+}
+const imageTypes = "image/jpeg,image/png,image/webp";
+function Profile({
+  provider: p,
+  email,
+}: {
+  provider: Provider | null;
+  email: string;
+}) {
+  const [method, setMethod] = useState(
+    p?.handoff && p.handoff !== "ask" ? p.handoff : "both",
+  );
+  const [pin, setPin] = useState<LocationPin | undefined>(p?.coordinates);
+  const [busy, setBusy] = useState(false),
+    [zip, setZip] = useState(p?.serviceArea.zipCodes.join(", ") || "");
+  const router = useRouter();
+  async function locate() {
+    const first = zip.split(",")[0].trim();
+    if (!/^\d{5}$/.test(first))
+      return toast.error("Enter a US ZIP code or click the map.");
     try {
-      const storageRef = ref(storage, `providers/${user.uid}/${type}`);
-      await uploadBytes(storageRef, file);
-      const url = await getDownloadURL(storageRef);
-      await updateDoc(doc(db, "providers", provider.id), {
-        [type === "logo" ? "logo" : "heroImage"]: url,
-        updatedAt: serverTimestamp(),
-      });
-      toast.success(`${type === "logo" ? "Logo" : "Hero image"} updated`);
-    } catch (err) {
-      toast.error("Upload failed");
+      const res = await fetch("https://api.zippopotam.us/us/" + first);
+      const place = (await res.json()).places[0];
+      setPin({ lat: Number(place.latitude), lng: Number(place.longitude) });
+    } catch {
+      toast.error("Couldn’t locate that ZIP. Choose a point on the map.");
     }
-  };
-
-  const handleSave = async () => {
-    if (!provider) return;
-    setSaving(true);
+  }
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    const form = new FormData(e.currentTarget),
+      v = (name: string) => String(form.get(name) || "").trim();
     try {
-      await updateDoc(doc(db, "providers", provider.id), {
-        businessName: form.businessName.trim(),
-        description: form.description.trim(),
+      const input = {
+        businessName: v("name"),
+        description: v("description"),
+        contactEmail: v("email"),
+        contactPhone: v("phone"),
+        handoff: method,
+        pickupHours: v("pickup"),
+        deliveryHours: v("delivery"),
+        deliveryNotes: v("notes"),
+        coordinates: pin,
         serviceArea: {
-          city: form.city.trim(),
-          state: form.state.trim(),
-          zipCodes: form.zipCodes.split(",").map((z) => z.trim()).filter(Boolean),
-          radiusMiles: form.radiusMiles,
+          city: v("city"),
+          state: v("state"),
+          zipCodes: zip
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          radiusMiles: Number(v("radius")),
         },
-        categories: form.categories,
-        deliveryNotes: form.deliveryNotes.trim(),
-        contactEmail: form.contactEmail.trim(),
-        contactPhone: form.contactPhone.trim(),
-        pricingStyle: form.pricingStyle,
-        updatedAt: serverTimestamp(),
-      });
-      toast.success("Storefront updated");
-    } catch (err) {
-      toast.error("Failed to save");
+        logo: (await upload(form.get("logo") as File)) || p?.logo || "",
+        heroImage:
+          (await upload(form.get("cover") as File)) || p?.heroImage || "",
+        categories: form.getAll("category"),
+        pricingStyle: v("style"),
+      };
+      await hostRequest("profile", input);
+      toast.success(
+        p ? "Storefront updated" : "Storefront created. Add your gear next.",
+      );
+      if (!p) router.replace("/dashboard/items");
+    } catch (e) {
+      toast.error((e as Error).message);
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
-  };
-
-  if (loading) return <div className="text-gray-500">Loading...</div>;
-  if (!provider) return <div className="text-gray-500">No profile found.</div>;
-
+  }
   return (
-    <div className="mx-auto max-w-2xl">
-      <h1 className="text-2xl font-bold text-gray-900">Edit Storefront</h1>
-      <p className="mt-1 text-sm text-gray-600">
-        Update your public profile at /p/{provider.slug}
-      </p>
-
-      <div className="mt-6 space-y-6">
-        {/* Images */}
-        <div className="rounded-lg border bg-white p-6">
-          <h2 className="font-semibold text-gray-900">Images</h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Logo</label>
-              {provider.logo && (
-                <img src={provider.logo} alt="" className="mb-2 h-16 w-16 rounded-lg object-cover" />
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                className="text-sm"
-                onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0], "logo")}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Hero Image</label>
-              {provider.heroImage && (
-                <img src={provider.heroImage} alt="" className="mb-2 h-16 w-full rounded-lg object-cover" />
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                className="text-sm"
-                onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0], "hero")}
-              />
-            </div>
-          </div>
+    <form className="formFields profile" onSubmit={save}>
+      <h1>{p ? "Edit your storefront" : "Set up your storefront"}</h1>
+      <p>Travelers will see these details when you publish your listings.</p>
+      <section>
+        <h3>Public profile</h3>
+        <label>
+          Host or business name
+          <input
+            required
+            name="name"
+            maxLength={100}
+            defaultValue={p?.businessName}
+          />
+        </label>
+        <label>
+          About you
+          <textarea
+            required
+            name="description"
+            maxLength={2000}
+            defaultValue={p?.description}
+          />
+        </label>
+        <div className="pair">
+          <label>
+            Contact email
+            <input
+              type="email"
+              name="email"
+              required
+              defaultValue={p?.contactEmail || email}
+            />
+          </label>
+          <label>
+            Phone (optional)
+            <input type="tel" name="phone" defaultValue={p?.contactPhone} />
+          </label>
         </div>
-
-        {/* Profile */}
-        <div className="rounded-lg border bg-white p-6 space-y-4">
-          <h2 className="font-semibold text-gray-900">Profile</h2>
-          <Input
-            label="Business Name"
-            value={form.businessName}
-            onChange={(e) => update("businessName", e.target.value)}
-          />
-          <Textarea
-            label="Description"
-            value={form.description}
-            onChange={(e) => update("description", e.target.value)}
-          />
-          <Input
-            label="Contact Email"
-            type="email"
-            value={form.contactEmail}
-            onChange={(e) => update("contactEmail", e.target.value)}
-          />
-          <Input
-            label="Contact Phone"
-            value={form.contactPhone}
-            onChange={(e) => update("contactPhone", e.target.value)}
-          />
-          <Textarea
-            label="Delivery & Setup Notes"
-            value={form.deliveryNotes}
-            onChange={(e) => update("deliveryNotes", e.target.value)}
-          />
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Pricing Style</label>
-            <select
-              value={form.pricingStyle}
-              onChange={(e) => update("pricingStyle", e.target.value)}
-              className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-            >
-              <option value="daily">Daily rates</option>
-              <option value="weekly">Weekly rates</option>
-              <option value="custom">Custom quotes</option>
-            </select>
-          </div>
+        <div className="pair">
+          <label>
+            Logo (optional){p?.logo && <img alt="" src={p.logo} />}
+            <input type="file" accept={imageTypes} name="logo" />
+          </label>
+          <label>
+            Cover photo (optional)
+            {p?.heroImage && <img alt="" src={p.heroImage} />}
+            <input type="file" accept={imageTypes} name="cover" />
+          </label>
         </div>
-
-        {/* Service area */}
-        <div className="rounded-lg border bg-white p-6 space-y-4">
-          <h2 className="font-semibold text-gray-900">Service Area</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="City" value={form.city} onChange={(e) => update("city", e.target.value)} />
-            <Input label="State" value={form.state} onChange={(e) => update("state", e.target.value)} />
-          </div>
-          <Input
-            label="Zip Codes (comma-separated)"
-            value={form.zipCodes}
-            onChange={(e) => update("zipCodes", e.target.value)}
-          />
-          <Input
-            label="Radius (miles)"
-            type="number"
-            value={form.radiusMiles}
-            onChange={(e) => update("radiusMiles", parseInt(e.target.value) || 0)}
-          />
+      </section>
+      <section>
+        <h3>Service area</h3>
+        <div className="pair">
+          <label>
+            City
+            <input required name="city" defaultValue={p?.serviceArea.city} />
+          </label>
+          <label>
+            State or region
+            <input name="state" required defaultValue={p?.serviceArea.state} />
+          </label>
         </div>
-
-        {/* Categories */}
-        <div className="rounded-lg border bg-white p-6">
-          <h2 className="font-semibold text-gray-900 mb-3">Categories</h2>
-          <div className="grid grid-cols-2 gap-2">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => toggleCategory(cat)}
-                className={`rounded-lg border px-3 py-2 text-sm font-medium text-left transition ${
-                  form.categories.includes(cat)
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-700"
-                    : "border-gray-200 text-gray-700 hover:border-gray-300"
-                }`}
-              >
-                {cat}
-              </button>
+        <div className="pair">
+          <label>
+            ZIP codes served (comma separated)
+            <input value={zip} onChange={(e) => setZip(e.target.value)} />
+          </label>
+          <label>
+            Service radius (miles)
+            <input
+              required
+              type="number"
+              min={0}
+              max={500}
+              name="radius"
+              defaultValue={p?.serviceArea.radiusMiles ?? 15}
+            />
+          </label>
+        </div>
+        <p>
+          Click the map to mark a public meeting area. Avoid sharing your home
+          address.
+        </p>
+        <button type="button" onClick={locate} className="pill">
+          Find first US ZIP on map
+        </button>
+        <MapView pick={pin} onPick={setPin} />
+        <small>
+          {pin
+            ? "Public pin at " + pin.lat + ", " + pin.lng
+            : "No pin yet. You’ll appear in the list only."}
+        </small>
+      </section>
+      <section>
+        <h3>Pickup and delivery</h3>
+        <label>
+          Handoff options
+          <select
+            value={method}
+            onChange={(e) => setMethod(e.target.value as typeof method)}
+          >
+            <option value="both">Pickup and delivery</option>
+            <option value="pickup">Pickup only</option>
+            <option value="delivery">Delivery only</option>
+          </select>
+        </label>
+        {method !== "delivery" && (
+          <label>
+            Pickup hours
+            <input
+              required
+              name="pickup"
+              placeholder="Mon–Sat, 8 am to 5 pm"
+              defaultValue={p?.pickupHours}
+            />
+          </label>
+        )}
+        {method !== "pickup" && (
+          <label>
+            Delivery hours
+            <input
+              required
+              name="delivery"
+              placeholder="Daily, by appointment"
+              defaultValue={p?.deliveryHours}
+            />
+          </label>
+        )}
+        <label>
+          Delivery fees, returns and other details
+          <textarea name="notes" defaultValue={p?.deliveryNotes} />
+        </label>
+        <label>
+          Pricing style
+          <select name="style" defaultValue={p?.pricingStyle || "daily"}>
+            <option value="daily">Daily rates</option>
+            <option value="weekly">Weekly rates</option>
+            <option value="custom">Custom quotes</option>
+          </select>
+        </label>
+        <details>
+          <summary>Gear categories</summary>
+          <div className="pair">
+            {CATEGORIES.map((c) => (
+              <label key={c}>
+                <input
+                  type="checkbox"
+                  name="category"
+                  value={c}
+                  defaultChecked={p?.categories.some(
+                    (k) => categorize(k, "") === c,
+                  )}
+                />
+                {c}
+              </label>
             ))}
           </div>
-        </div>
-
-        <Button onClick={handleSave} loading={saving} size="lg" className="w-full">
-          Save Changes
-        </Button>
-      </div>
-    </div>
+        </details>
+      </section>
+      <button className="action" disabled={busy}>
+        {busy ? "Saving…" : p ? "Save changes" : "Continue to gear"}
+      </button>
+    </form>
   );
 }

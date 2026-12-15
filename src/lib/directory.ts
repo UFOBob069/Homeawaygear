@@ -1,0 +1,155 @@
+import type { Category } from "@/types";
+export const categories = [
+  ["All gear", "all"],
+  ["Baby & kids", "baby"],
+  ["Beach", "beach"],
+  ["Water sports", "water"],
+  ["Camping", "camp"],
+  ["Bikes", "bike"],
+  ["Winter sports", "ski"],
+  ["Mobility", "mobility"],
+  ["Outdoors", "cooler"],
+  ["Home", "home"],
+  ["Photography", "camera"],
+  ["Events", "party"],
+] as const;
+export const categoryNames = categories
+  .slice(1)
+  .map(([label]) => label) as Category[];
+
+export type LocationPin = { lat: number; lng: number };
+export type Handoff = "both" | "delivery" | "pickup" | "ask";
+export type Host = {
+  id: string;
+  slug: string;
+  name: string;
+  city: string;
+  state: string;
+  zipCodes: string[];
+  coordinates?: LocationPin;
+  radius: number;
+  logo?: string;
+  cover?: string;
+  email: string;
+  phone?: string;
+  about: string;
+  notes: string;
+  handoff: Handoff;
+  pickupHours?: string;
+  deliveryHours?: string;
+  sample?: boolean;
+};
+export type Rental = {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  photos: string[];
+  price: number | null;
+  quantity: number;
+  host: Host;
+  tags: string[];
+  blockedFrom?: string;
+  blockedTo?: string;
+};
+export const city = (h: Host) => [h.city, h.state].filter(Boolean).join(", ");
+export function method(h: Host) {
+  return {
+    both: "Pickup or delivery",
+    delivery: "Delivery only",
+    pickup: "Pickup only",
+    ask: "Arrange with host",
+  }[h.handoff];
+}
+export const money = (price: number) =>
+  "$" + (Number.isInteger(price) ? price : price.toFixed(2));
+
+export function categorize(category: string, name: string) {
+  if (categories.some(([label]) => label === category)) return category;
+  const text = name.toLowerCase();
+  if (/surf|kayak|paddle|canoe|snorkel/.test(text)) return "Water sports";
+  if (/bike|bicycle|cruiser/.test(text)) return "Bikes";
+  if (/snow|ski\b/.test(text)) return "Winter sports";
+  if (/camp|tent|hiking/.test(text)) return "Camping";
+  if (/camera|lens/.test(text)) return "Photography";
+  if (/baby|family|crib|stroller|car seat/i.test(category + " " + name))
+    return "Baby & kids";
+  if (/beach/i.test(category)) return "Beach";
+  if (/mobility/i.test(category)) return "Mobility";
+  if (/comfort|home/i.test(category)) return "Home";
+  if (/events/i.test(category)) return "Events";
+  return "Outdoors";
+}
+
+export const defaultFilters = {
+  where: "",
+  what: "",
+  from: "",
+  to: "",
+  category: "All gear",
+  method: "",
+  max: "",
+  min: "",
+  sort: "featured",
+  saved: false,
+};
+export type Filters = typeof defaultFilters;
+function normalize(text: string) {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[,\s]+/g, " ")
+    .trim();
+}
+export function filterRentals(all: Rental[], f: Filters, saved: string[]) {
+  const loc = normalize(f.where);
+  const words = normalize(f.what)
+    .split(" ")
+    .map((w) => w.replace(/s$/, ""));
+  const results = all.filter((item) => {
+    const h = item.host;
+    if (f.saved && !saved.includes(item.id)) return false;
+    if (f.category !== "All gear" && f.category !== item.category) return false;
+    if (f.method && h.handoff !== "both" && h.handoff !== f.method)
+      return false;
+    if (f.min && (item.price == null || item.price < Number(f.min)))
+      return false;
+    if (f.max && (item.price == null || item.price > Number(f.max)))
+      return false;
+    if (
+      f.from &&
+      item.blockedFrom &&
+      item.blockedTo &&
+      (f.to || f.from) >= item.blockedFrom &&
+      f.from <= item.blockedTo
+    )
+      return false;
+    if (
+      loc &&
+      !(loc.length === 2
+        ? [h.state, h.city].some((s) => normalize(s) === loc)
+        : normalize([city(h), ...h.zipCodes].join(" ")).includes(loc))
+    )
+      return false;
+    const text = normalize(
+      [item.name, item.category, item.description, h.name, ...item.tags].join(
+        " ",
+      ),
+    );
+    return words.every((w) => text.includes(w));
+  });
+  if (f.sort === "low" || f.sort === "high") {
+    results.sort((a, b) =>
+      a.price === null
+        ? b.price === null
+          ? 0
+          : 1
+        : b.price === null
+          ? -1
+          : (a.price - b.price) * (f.sort === "low" ? 1 : -1),
+    );
+  } else if (f.sort === "name")
+    results.sort((a, b) => a.name.localeCompare(b.name));
+  return results;
+}
