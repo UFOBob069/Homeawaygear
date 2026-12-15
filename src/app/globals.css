@@ -2304,7 +2304,7 @@ details p {
     height: clamp(380px, 55dvh, 530px);
   }
   .pinList {
-    max-height: min(227px, 31dvh);
+    max-height: min(290px, 35dvh);
   }
   .filterActions {
     margin-top: 14px;
