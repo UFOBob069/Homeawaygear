@@ -1,6 +1,17 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   devIndicators: false,
+  env: {
+    NEXT_PUBLIC_HOST_BILLING: [
+      "STRIPE_SECRET_KEY",
+      "STRIPE_WEBHOOK_SECRET",
+      "STRIPE_PRICE_STARTER",
+      "STRIPE_PRICE_PLUS",
+      "STRIPE_PRICE_UNLIMITED",
+    ].every((key) => !!process.env[key])
+      ? "enabled"
+      : "pending",
+  },
   async headers() {
     const local =
       process.env.NEXT_PUBLIC_EMULATORS === "true"

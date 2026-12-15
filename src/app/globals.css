@@ -1776,3 +1776,133 @@ details p {
     z-index: 100;
   }
 }
+
+.overview {
+  max-width: 900px;
+  margin: auto;
+}
+.dashboardCover {
+  overflow: hidden;
+  border-radius: 22px;
+  min-height: 215px;
+  display: flex;
+  align-items: center;
+  padding: 32px;
+  background:
+    linear-gradient(90deg, #e2f9fa 0%, #e2f9faed 32%, transparent 88%),
+    url(/coast.webp) center right/cover;
+}
+.dashboardCover > div {
+  max-width: 70%;
+  overflow-wrap: anywhere;
+}
+.dashboardCover span {
+  display: inline-block;
+  background: white;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--teal);
+  border-radius: 24px;
+}
+.dashboardCover h1 {
+  margin: 10px 0 14px;
+}
+.dashboardCover a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 15px;
+}
+.hostStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin: 22px 0 34px;
+}
+.hostStats a {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 12px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px;
+  font-weight: 640;
+}
+.hostStats svg,
+.hostRow > svg {
+  color: var(--teal);
+  width: 22px;
+  flex-shrink: 0;
+}
+.hostStats strong {
+  grid-column: 1/-1;
+  font-size: 27px;
+}
+.hostStats small {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.hostRow {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line);
+}
+.hostRow svg:last-child {
+  margin-left: auto;
+}
+.hostRow:hover,
+.hostStats a:hover {
+  color: var(--teal);
+}
+.hostRow p {
+  font-size: 14px;
+  margin-top: 3px;
+}
+@media (max-width: 700px) {
+  .dashboardCover {
+    min-height: 165px;
+    padding: 20px 16px;
+    background-position: 85% 54%;
+  }
+  .dashboardCover h1 {
+    font-size: 21px;
+  }
+  .dashboardCover a {
+    font-size: 14px;
+  }
+  .hostStats {
+    gap: 10px;
+    margin: 14px 0 29px;
+  }
+  .hostStats a {
+    padding: 15px;
+    font-size: 14px;
+    gap: 4px 8px;
+  }
+  .hostStats svg {
+    width: 18px;
+  }
+  .hostStats small {
+    font-size: 13px;
+  }
+  .hostStats strong {
+    font-size: 23px;
+  }
+  .overview h2 {
+    font-size: 20px;
+  }
+  .hostRow {
+    padding: 18px 0;
+    gap: 13px;
+  }
+  .hostRow p {
+    font-size: 13px;
+  }
+}

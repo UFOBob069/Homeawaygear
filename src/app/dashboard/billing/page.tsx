@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useAuth, useProvider, useProviderItems } from "@/lib/hooks";
 import { hostRequest } from "@/lib/host-client";
-import { isPlan, plans, active, type Plan } from "@/lib/plans";
+import { isPlan, plans, type Plan } from "@/lib/plans";
 import { Plans } from "@/components/Plans";
 import toast from "react-hot-toast";
 export default function Billing() {
@@ -29,7 +29,8 @@ export default function Billing() {
       );
   }, []);
   if (!provider) return null;
-  const live = active(provider.subscriptionStatus);
+  const enabled = process.env.NEXT_PUBLIC_HOST_BILLING === "enabled";
+  const live = provider.published;
   const manage =
     !!provider.stripeSubscriptionId &&
     !["canceled", "incomplete_expired"].includes(
@@ -52,12 +53,21 @@ export default function Billing() {
     <>
       <h1>Host billing</h1>
       <p className="my-3">
-        {live
-          ? "Your storefront is live."
-          : "Subscribe to publish your storefront."}{" "}
-        You have {items.length} gear types. Quantities don’t affect pricing.
+        {!enabled
+          ? "Compare monthly plans."
+          : live
+            ? "Your storefront is live."
+            : "Subscribe to publish your storefront."}{" "}
+        You have {items.length} gear {items.length === 1 ? "type" : "types"}.
+        Quantities don’t affect pricing.
       </p>
-      {note && !live && <p className="notice">{note}</p>}
+      {!enabled && (
+        <p className="notice">
+          You can save gear now. Paid publishing isn’t available yet. Your
+          listings will stay private until you subscribe.
+        </p>
+      )}{" "}
+      {enabled && note && !live && <p className="notice">{note}</p>}
       {provider.stripeCustomerId && (
         <button
           className="action mt-3"
@@ -69,7 +79,7 @@ export default function Billing() {
       )}
       <Plans
         choose={launch}
-        busy={busy}
+        busy={busy || !enabled}
         count={items.length}
         current={live ? provider.plan : null}
       />

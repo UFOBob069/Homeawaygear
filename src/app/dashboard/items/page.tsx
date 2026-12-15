@@ -81,9 +81,9 @@ export default function Gear() {
       </p>
       {!provider?.published && (
         <p className="notice">
-          Your gear is private until you{" "}
+          Your gear is private.{" "}
           <Link className="underline" href="/dashboard/billing">
-            choose a plan and subscribe
+            View host plans
           </Link>
           .
         </p>
@@ -100,7 +100,7 @@ export default function Gear() {
               {i.photos[0] && <img src={i.photos[0]} alt="" />}
               <h3>{i.name}</h3>
               <p>
-                {i.quantity || 1} units ·{" "}
+                {i.quantity || 1} {(i.quantity || 1) === 1 ? "unit" : "units"} ·{" "}
                 {i.dailyPrice == null ? "Quote" : money(i.dailyPrice) + "/day"}
               </p>
               {idx >= limit && <p>Hidden by plan limit</p>}

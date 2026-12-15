@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+
 import { useState, useEffect, useRef } from "react";
 import {
   Heart,
@@ -35,8 +35,7 @@ export function Navbar({
 }) {
   const [how, setHow] = useState(false),
     [menu, setMenu] = useState(false);
-  const path = usePathname(),
-    { user } = useAuth();
+  const { user } = useAuth();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const dismiss = (e: MouseEvent) => {

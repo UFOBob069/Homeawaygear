@@ -26,6 +26,12 @@ export default function Hosts() {
             Three identical car seats count as one gear type. Add a crib and a
             stroller and you’re at three.
           </p>
+          {process.env.NEXT_PUBLIC_HOST_BILLING !== "enabled" && (
+            <p className="notice">
+              Early access is open. Set up your gear for free now. Paid
+              publishing is coming soon.
+            </p>
+          )}
           <Plans />
           <div className="hostNotes">
             <h2>Hosting on HomeAwayGear</h2>

@@ -18,7 +18,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
-        <Toaster position="bottom-center" />
+        <Toaster containerStyle={{ bottom: 85 }} position="bottom-center" />
         {children}
       </body>
     </html>

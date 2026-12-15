@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+
 import dynamic from "next/dynamic";
 import { useAuth, useProvider } from "@/lib/hooks";
 import { hostRequest, upload } from "@/lib/host-client";
@@ -30,7 +30,7 @@ function Profile({
   const [pin, setPin] = useState<LocationPin | undefined>(p?.coordinates);
   const [busy, setBusy] = useState(false),
     [zip, setZip] = useState(p?.serviceArea.zipCodes.join(", ") || "");
-  const router = useRouter();
+
   async function locate() {
     const first = zip.split(",")[0].trim();
     if (!/^\d{5}$/.test(first))
@@ -78,7 +78,8 @@ function Profile({
       toast.success(
         p ? "Storefront updated" : "Storefront created. Add your gear next.",
       );
-      if (!p) router.replace("/dashboard/items");
+      // Start the new host session with a fresh profile query, even on slow networks.
+      if (!p) window.location.replace("/dashboard/items");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {

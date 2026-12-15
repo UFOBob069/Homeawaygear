@@ -4,7 +4,7 @@ HomeAwayGear is a directory for travelers. Search gear by destination, browse ne
 
 ## Develop
 
-Use Node 22.13 or newer. Run `npm ci`, `npm run dev` and visit http://localhost:3000. The public directory works with labeled sample gear without credentials. Run `npm test`, `npm run lint` and `npm run build` before deploying.
+Use Node 24.12 or newer in the Node 24 release line. Run `npm ci`, `npm run dev` and visit http://localhost:3000. The public directory works with labeled sample gear without credentials. Run `npm test`, `npm run lint` and `npm run build` before deploying.
 
 For local host testing, run `firebase emulators:start --only auth,firestore,storage --project demo-homeawaygear` and put the following in a gitignored .env.local. Restart Next.js after changes.
 
