@@ -77,8 +77,7 @@ export function initGA() {
     w.dataLayer!.push(arguments);
   };
   const tags = campaign();
-  w.gtag("js", new Date());
-  w.gtag("config", ga, {
+  const settings = {
     send_page_view: false,
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
@@ -88,9 +87,15 @@ export function initGA() {
     campaign_source: tags.source,
     campaign_medium: tags.medium,
     campaign_name: tags.campaign,
-  });
+  };
+  // Upgraded GTM containers may initialize before the page's config command.
+  // Set defaults first and keep the same three flags off in the GA destination.
+  w.gtag("set", settings);
+  w.gtag("js", new Date());
+  w.gtag("config", ga, settings);
   const script = document.createElement("script");
-  script.src = "https://www.googletagmanager.com/gtag/js?id=" + ga;
+  script.src = "https://www.googletagmanager.com/gtag/js?id=" + ga + "&v=2";
+  script.referrerPolicy = "no-referrer";
   script.async = true;
   document.head.appendChild(script);
 }
