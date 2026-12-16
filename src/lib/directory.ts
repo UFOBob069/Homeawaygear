@@ -90,6 +90,7 @@ export const defaultFilters = {
   method: "",
   max: "",
   min: "",
+  quantity: "",
   sort: "featured",
   near: undefined as LocationPin | undefined,
   radius: 25,
@@ -116,9 +117,18 @@ export function miles(a: LocationPin, b: LocationPin) {
 }
 export function filterRentals(all: Rental[], f: Filters, saved: string[]) {
   const loc = normalize(f.where);
-  const words = normalize(f.what)
-    .split(" ")
-    .map((w) => w.replace(/s$/, ""));
+  const [place, region] = f.where.split(",", 2).map(normalize);
+  // Keep the same partial city matching when a traveler adds the state.
+  const cityInRegion =
+    place &&
+    region &&
+    !all.some(
+      ({ host }) =>
+        normalize(host.city) === place && normalize(host.state) === region,
+    );
+  const alternatives = normalize(f.what)
+    .split(" or ")
+    .map((phrase) => phrase.split(" ").map((w) => w.replace(/s$/, "")));
   const results = all.filter((item) => {
     const h = item.host;
     if (f.near && (!h.coordinates || miles(f.near, h.coordinates) > f.radius))
@@ -131,6 +141,7 @@ export function filterRentals(all: Rental[], f: Filters, saved: string[]) {
       return false;
     if (f.saved && !saved.includes(item.id)) return false;
     if (f.category !== "All gear" && f.category !== item.category) return false;
+    if (f.quantity && item.quantity < Number(f.quantity)) return false;
     if (f.method && h.handoff !== "both" && h.handoff !== f.method)
       return false;
     if (f.min && (item.price == null || item.price < Number(f.min)))
@@ -149,9 +160,11 @@ export function filterRentals(all: Rental[], f: Filters, saved: string[]) {
       loc &&
       !(/^\d{5}(-\d{4})?$/.test(loc)
         ? h.zipCodes.some((zip) => zip.slice(0, 5) === loc.slice(0, 5))
-        : loc.length === 2
-          ? [h.state, h.city].some((s) => normalize(s) === loc)
-          : normalize(city(h)).includes(loc))
+        : cityInRegion
+          ? normalize(h.city).includes(place) && normalize(h.state) === region
+          : loc.length === 2
+            ? [h.state, h.city].some((s) => normalize(s) === loc)
+            : normalize(city(h)).includes(loc))
     )
       return false;
     const text = normalize(
@@ -164,7 +177,7 @@ export function filterRentals(all: Rental[], f: Filters, saved: string[]) {
         ...item.tags,
       ].join(" "),
     );
-    return words.every((w) => text.includes(w));
+    return alternatives.some((words) => words.every((w) => text.includes(w)));
   });
   if (f.sort === "low" || f.sort === "high") {
     results.sort((a, b) =>

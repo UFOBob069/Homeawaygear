@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { type Rental, type Filters, city } from "@/lib/directory";
 import { Modal } from "./ui/Modal";
+import { SpeakSearch } from "./SpeakSearch";
 
 export function dates(f: Filters) {
   const show = (d: string) => format(parseISO(d), "MMM d");
@@ -123,6 +124,7 @@ export function Search({
           <DayPicker
             mode="range"
             startMonth={new Date()}
+            defaultMonth={draft.from ? parseISO(draft.from) : undefined}
             disabled={{ before: new Date() }}
             selected={
               draft.from
@@ -207,6 +209,7 @@ export function Search({
           <Magnifier size={21} />
         </span>
       </button>
+      <SpeakSearch rentals={rentals} apply={apply} />
       {open && (
         <Modal
           label="Search gear"

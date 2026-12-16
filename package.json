@@ -13,6 +13,7 @@
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",
     "@vercel/oidc": "^6.0.1",
+    "chrono-node": "^2.10.3",
     "date-fns": "^4.4.0",
     "firebase": "^12.9.0",
     "firebase-admin": "^13.6.1",
@@ -27,6 +28,8 @@
     "react-hot-toast": "^2.6.0",
     "sharp": "^0.35.6",
     "stripe": "^23.3.0",
+    "wink-eng-lite-web-model": "^1.8.1",
+    "wink-nlp": "^2.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

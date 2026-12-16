@@ -2,6 +2,12 @@
 
 HomeAwayGear is a directory for travelers. Search gear by destination, browse neighborhood map pins, save favorites and contact a host. Hosts arrange rentals, payment, deposits, pickup and delivery independently. Only host listing subscriptions go through Stripe.
 
+## Speak to me
+
+Tap **Speak to me** under the regular search, then say or type “Two beach chairs in San Diego this weekend.” Review the filters, edit anything that needs changing and select **Find gear**. Dates use the traveler’s local calendar. The directory filters out host blackout dates, and the host confirms availability.
+
+The English Wink NLP model and Chrono date parser load in the browser when the dialog opens. No AI service key is required. The browser handles speech recognition and may process audio remotely. HomeAwayGear does not store recordings. Typing and the regular search work without microphone access.
+
 ## Develop
 
 Use Node 24.12 or newer in the Node 24 release line. Run `npm ci`, `npm run dev` and visit http://localhost:3000. The public directory works with labeled sample gear without credentials. Run `npm test`, `npm run lint` and `npm run build` before deploying.

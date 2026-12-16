@@ -101,6 +101,17 @@ function FilterDialog({
             onChange={(specs) => setDraft({ ...draft, specs })}
           />
         )}
+        <label className="block mt-5">
+          Minimum quantity
+          <input
+            type="number"
+            min="1"
+            step="1"
+            placeholder="Any"
+            value={draft.quantity}
+            onChange={(e) => setDraft({ ...draft, quantity: e.target.value })}
+          />
+        </label>
         <h3>Daily price</h3>
         <div className="flex gap-4">
           <label>
@@ -149,6 +160,7 @@ function FilterDialog({
                 category: "All gear",
                 specs: {},
                 method: "",
+                quantity: "",
                 min: "",
                 max: "",
                 sort: "featured",
@@ -353,6 +365,7 @@ export default function Directory({
   }
   const hasFilters = !!(
     filters.method ||
+    filters.quantity ||
     filters.min ||
     filters.max ||
     Object.keys(filters.specs).length ||
@@ -557,6 +570,7 @@ export default function Directory({
                 {[
                   filters.near && "Within " + filters.radius + " mi",
                   ...Object.values(filters.specs),
+                  filters.quantity && "Qty " + filters.quantity + "+",
                   filters.what,
                   dates(filters),
                   filters.method,

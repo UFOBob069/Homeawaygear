@@ -254,6 +254,200 @@ footer a:hover,
 .searchBox {
   width: min(60%, 940px);
   margin: auto;
+  position: relative;
+}
+.speakLaunch {
+  position: absolute;
+  top: calc(100% + 13px);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #ffffffbb;
+  border-radius: 100px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 17px;
+  background: #07595b;
+  color: white;
+  box-shadow: 0 4px 12px #05434f36;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.speakLaunch svg:last-child {
+  color: #92ece0;
+}
+.speakLaunch:hover {
+  background: #063e46;
+  transform: translate(-50%, -2px);
+}
+.spoken h2 {
+  font-size: clamp(22px, 5.4vw, 28px);
+}
+.spokenHint {
+  margin: 8px 0 15px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.spokenInput {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 19px;
+  border: 1px solid #b3c9ca;
+}
+.spokenInput textarea {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1.4;
+  border: 0;
+  outline: none;
+  resize: none;
+}
+.spokenInput textarea::placeholder {
+  color: #657782;
+}
+.spokenInput.listening,
+.spokenInput:focus-within {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px #007e781a;
+}
+.spokenMic {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: white;
+  flex-shrink: 0;
+}
+.listening .spokenMic {
+  background: #e84b30;
+  box-shadow: 0 0 0 6px #ffe4d9;
+}
+.spokenExamples {
+  margin-top: 22px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.spokenExamples button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 13px;
+  color: #07595b;
+  background: #eef8f7;
+  font-weight: 600;
+}
+.spokenExamples svg {
+  flex-shrink: 0;
+}
+.spokenExamples button:hover {
+  background: #dbf3ef;
+}
+.spokenReview {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+.spokenReview button {
+  color: var(--teal);
+  font-weight: 650;
+  text-decoration: underline;
+  padding: 10px 0 10px 15px;
+}
+.spokenPreview {
+  background: #f2f8f7;
+  border-radius: 16px;
+  padding: 12px 16px;
+}
+.spokenPreview div {
+  display: grid;
+  grid-template-columns: 20px 55px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  padding: 6px 0;
+}
+.spokenPreview svg {
+  width: 18px;
+  height: 18px;
+  color: var(--teal);
+}
+.spokenPreview span {
+  color: var(--muted);
+}
+.spokenPreview strong {
+  overflow-wrap: anywhere;
+}
+.spokenPreview small {
+  display: block;
+  padding: 5px 0;
+  color: var(--teal);
+  font-weight: 650;
+}
+.spokenFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.spokenFields label {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.spokenFields input,
+.spokenFields select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border-radius: 11px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  font-weight: 450;
+  font-size: 16px;
+  background: white;
+  height: 44px;
+  margin-top: 4px;
+}
+.spokenGo {
+  width: 100%;
+  margin-top: 17px;
+}
+.speechNote {
+  display: block;
+  color: var(--muted);
+  line-height: 1.4;
+  margin-top: 16px;
+  font-size: 12px;
+}
+@media (max-width: 480px) {
+  .speakLaunch {
+    top: calc(100% + 10px);
+    font-size: 13px;
+    padding: 0 14px;
+  }
+  .spokenFields input[type="date"] {
+    font-size: 14px;
+    padding: 4px;
+  }
+  .spoken.pad {
+    padding: 25px 18px;
+  }
+}
+@media (max-width: 365px) {
+  .spokenFields {
+    grid-template-columns: 1fr;
+  }
 }
 .searchBar {
   display: flex;
