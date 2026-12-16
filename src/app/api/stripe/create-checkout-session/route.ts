@@ -117,7 +117,17 @@ export const POST = route(async (req) => {
         );
       if (old.status === "open")
         await stripe.checkout.sessions.expire(previous);
-      if (old.status === "complete" && (!subs.data.length || offer))
+      if (
+        old.status === "complete" &&
+        (!subs.data.some(
+          (s) =>
+            s.id ===
+            (typeof old.subscription === "string"
+              ? old.subscription
+              : old.subscription?.id),
+        ) ||
+          offer)
+      )
         throw new RequestError(
           "Your last checkout is being confirmed. Refresh Billing shortly.",
           409,

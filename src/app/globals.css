@@ -1671,6 +1671,32 @@ footer .brand img {
 .trialPrice {
   color: #006e65;
 }
+.signupOffer {
+  padding: 15px 16px;
+  margin: 14px 0;
+  border-radius: 16px;
+  border: 1px solid #b0e3d8;
+  background: linear-gradient(115deg, #e1faf2, #f3fcf9);
+}
+.signupOffer strong {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-family: var(--title);
+  font-size: 16px;
+  font-weight: 800;
+  color: #00645b;
+  letter-spacing: -0.025em;
+}
+.signupOffer p {
+  color: #214b4b;
+  font-size: 14px;
+  line-height: 1.44;
+  margin-top: 5px;
+}
+.hostCard:has(.signupOffer) h2 + p {
+  display: none;
+}
 .offerBox {
   background: #f3fbf9;
   border: 1px solid #acdcd3;

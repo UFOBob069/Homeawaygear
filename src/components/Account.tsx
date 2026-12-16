@@ -15,7 +15,7 @@ import {
 } from "firebase/auth";
 import { Navbar } from "./layout/Navbar";
 import toast from "react-hot-toast";
-import { Eye, EyeOff, ArrowRight } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, TicketCheck } from "lucide-react";
 import { useAuth } from "@/lib/hooks";
 import { isPlan, plans, isCadence, amount } from "@/lib/plans";
 
@@ -137,13 +137,16 @@ export function AccountForm({
         </p>
       )}
       {invited && (
-        <p className="notice">
-          <b>Your private offer · 90 days free</b>
-          <br />
-          Use the email that received this link. Add gear, then apply your saved
-          code in Billing. A card is required at checkout. Your plan renews at
-          the selected price after 90 days unless you cancel.
-        </p>
+        <div className="signupOffer">
+          <strong>
+            <TicketCheck size={21} /> Your first 90 days free
+          </strong>
+          <p>
+            Use the email that received this offer. We’ll check your code in
+            Billing. Card required. Your selected plan renews after 90 days
+            unless you cancel.
+          </p>
+        </div>
       )}
       {signup && (
         <p className="policyLine">
@@ -208,7 +211,8 @@ export function AccountForm({
           ) : signup ? (
             embedded ? (
               <>
-                Start listing for free <ArrowRight size={18} />
+                {invited ? "Start with my offer" : "Start listing for free"}{" "}
+                <ArrowRight size={18} />
               </>
             ) : (
               "Create account"

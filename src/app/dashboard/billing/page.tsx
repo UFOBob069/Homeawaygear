@@ -2,7 +2,7 @@
 import { Publish } from "@/components/Publish";
 import { track } from "@/lib/analytics";
 import { version } from "@/lib/policies";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth, useProvider, useProviderItems } from "@/lib/hooks";
 import { hostRequest } from "@/lib/host-client";
 import {
@@ -37,6 +37,7 @@ export default function Billing() {
     [confirmed, confirm] = useState(false),
     [error, setError] = useState(""),
     [estimated, setEstimated] = useState("");
+  const savedCode = useRef("");
   const trial =
     provider?.subscriptionStatus === "trialing" &&
     !!provider.stripeSubscriptionId;
@@ -49,7 +50,9 @@ export default function Billing() {
     const selected = sessionStorage.getItem("host-plan");
     if (isPlan(selected)) setChoice(selected);
     if (sessionStorage.getItem("host-cadence") === "month") setCycle("month");
-    setCode(sessionStorage.getItem("hag-promo") || "");
+    const saved = sessionStorage.getItem("hag-promo") || "";
+    setCode(saved);
+    if (/^HAG-[A-F0-9]{12}$/i.test(saved)) savedCode.current = saved;
     const params = new URLSearchParams(location.search);
     if (params.has("success"))
       setNote(
@@ -68,35 +71,24 @@ export default function Billing() {
       track(trial ? "trial_started" : "subscription_activated");
     }
   }, [trial, provider?.paid]);
-  if (!provider || !ready) return null;
   const canUsePromo =
-    directory && !provider.stripeSubscriptionId && !provider.trialEnd;
+    directory &&
+    !!provider &&
+    !provider.stripeSubscriptionId &&
+    !provider.trialEnd;
   const canStart =
     enabled &&
+    !!provider &&
     !!items.length &&
     !provider.paused &&
     (!directory || (provider.verified && provider.agreement === version));
-  const billing = provider.billing,
-    frequency = billing?.cadence || "month";
-  const rate = provider.plan
-    ? "$" + amount(provider.plan, frequency) + " per " + frequency
-    : "";
-  function changeCode(value: string) {
-    setCode(value);
-    setOffer(undefined);
-    confirm(false);
-    setError("");
-    if (value.trim()) sessionStorage.setItem("hag-promo", value.trim());
-    else sessionStorage.removeItem("hag-promo");
-  }
-  async function apply(e: React.FormEvent) {
-    e.preventDefault();
+  const apply = useCallback(async (value: string) => {
     setBusy(true);
     setError("");
     try {
       const result = await hostRequest("launch", {
         action: "promo",
-        code: code.trim(),
+        code: value.trim(),
       });
       if (!isPlan(result.plan)) throw Error("Please check your code.");
       setOffer(result.plan);
@@ -107,6 +99,33 @@ export default function Billing() {
     } finally {
       setBusy(false);
     }
+  }, []);
+  useEffect(() => {
+    if (
+      ready &&
+      canUsePromo &&
+      canStart &&
+      code &&
+      savedCode.current === code
+    ) {
+      savedCode.current = "";
+      void apply(code);
+    }
+  }, [ready, canUsePromo, canStart, code, apply]);
+  if (!provider || !ready) return null;
+  const billing = provider.billing,
+    frequency = billing?.cadence || "month";
+  const rate = provider.plan
+    ? "$" + amount(provider.plan, frequency) + " per " + frequency
+    : "";
+  function changeCode(value: string) {
+    savedCode.current = "";
+    setCode(value);
+    setOffer(undefined);
+    confirm(false);
+    setError("");
+    if (value.trim()) sessionStorage.setItem("hag-promo", value.trim());
+    else sessionStorage.removeItem("hag-promo");
   }
   async function launch(plan?: Plan, cadence: Cadence = cycle) {
     if (
@@ -202,7 +221,13 @@ export default function Billing() {
           {canUsePromo && (
             <section className="offerBox formFields launchPanel">
               {!offer ? (
-                <form className="launchPanel" onSubmit={apply}>
+                <form
+                  className="launchPanel"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void apply(code);
+                  }}
+                >
                   <label htmlFor="promo" className="font-bold">
                     Have a promo code?
                   </label>
@@ -220,7 +245,7 @@ export default function Billing() {
                       className="action"
                       disabled={!canStart || busy || !code.trim()}
                     >
-                      Apply
+                      {busy ? "Checking…" : "Apply"}
                     </button>
                   </div>
                   {code.trim() && (
