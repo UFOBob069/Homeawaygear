@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { checkoutReady } from "../src/lib/billing-config.mjs";
 import { checkedPrice, getStripe } from "../src/lib/stripe";
-import { prepareLiveBilling, prepareSandbox } from "../scripts/stripe-catalog";
+import {
+  confirmRegistrationPolicy,
+  prepareLiveBilling,
+  prepareSandbox,
+} from "../scripts/stripe-catalog";
 
 const sandbox = {
   STRIPE_SECRET_KEY: "rk_test_fixture",
@@ -25,6 +29,13 @@ test("provisioning rejects credentials from the other Stripe mode before any wri
     ),
     /live operator credential/,
   );
+});
+
+test("launching without registrations requires a matching explicit decision", () => {
+  assert.throws(() => confirmRegistrationPolicy(false));
+  assert.throws(() => confirmRegistrationPolicy(true, "none-confirmed"));
+  assert.doesNotThrow(() => confirmRegistrationPolicy(true));
+  assert.doesNotThrow(() => confirmRegistrationPolicy(false, "none-confirmed"));
 });
 
 test("test keys are usable locally but never enable production checkout", () => {

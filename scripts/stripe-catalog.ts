@@ -21,16 +21,43 @@ export const webhookEvents: Stripe.WebhookEndpointCreateParams.EnabledEvent[] =
     "radar.early_fraud_warning.created",
   ];
 
-async function prepareCatalog(stripe: Stripe, live: boolean, taxCode: string) {
+type LiveOptions = {
+  products?: Record<Plan, string>;
+  registrationPolicy?: "registered" | "none-confirmed";
+};
+
+export function confirmRegistrationPolicy(
+  hasActiveRegistration: boolean,
+  policy: LiveOptions["registrationPolicy"] = "registered",
+) {
+  if (hasActiveRegistration !== (policy === "registered"))
+    throw Error(
+      "Stripe registrations differ from the reviewed launch settings.",
+    );
+}
+
+async function prepareCatalog(
+  stripe: Stripe,
+  live: boolean,
+  taxCode: string,
+  existingProducts?: Record<Plan, string>,
+) {
   const products: { product: string; prices: string[] }[] = [];
   const prices = {} as Record<Plan, string>;
   for (const id of planIds) {
     const plan = plans[id];
     const lookup = "homeawaygear_" + id + "_monthly_v1";
+    const productId = existingProducts?.[id];
+    if (existingProducts && !productId)
+      throw Error("Missing approved product ID.");
     const existing = await stripe.prices.list({
-      lookup_keys: [lookup],
+      ...(productId
+        ? { product: productId, active: true }
+        : { lookup_keys: [lookup] }),
       expand: ["data.product"],
     });
+    if (productId && (existing.data.length !== 1 || existing.has_more))
+      throw Error("Expected one active price for the approved product.");
     let price = existing.data[0];
     if (!price) {
       const product = await stripe.products.create(
@@ -65,8 +92,12 @@ async function prepareCatalog(stripe: Stripe, live: boolean, taxCode: string) {
       typeof product === "object" &&
         !product.deleted &&
         product.active &&
-        product.metadata.service === "homeawaygear" &&
-        product.metadata.plan === id &&
+        product.livemode === live &&
+        product.name === "HomeAwayGear " + plan.title &&
+        (productId
+          ? product.id === productId
+          : product.metadata.service === "homeawaygear" &&
+            product.metadata.plan === id) &&
         product.tax_code === taxCode,
     );
     assert(
@@ -137,29 +168,46 @@ export async function prepareLiveBilling(
   key: string,
   accountId: string,
   taxCode: string,
+  options: LiveOptions = {},
 ) {
   if (!/^[sr]k_live_/.test(key))
     throw Error("A live operator credential is required.");
-  const stripe = new Stripe(key);
-  const account = await stripe.accounts.retrieveCurrent();
-  assert(
-    account.id === accountId &&
-      account.charges_enabled &&
-      account.payouts_enabled,
-  );
+  assert(/^acct_[a-zA-Z0-9]+$/.test(accountId));
+  let stripe = new Stripe(key);
+  try {
+    const account = await stripe.accounts.retrieveCurrent();
+    assert(
+      account.id === accountId &&
+        account.charges_enabled &&
+        account.payouts_enabled,
+    );
+  } catch (error) {
+    // A restricted billing key may lack Accounts read access. For a Dashboard
+    // launch the operator verifies active Payments and Payouts in Account status
+    // and supplies the complete catalog from that account. Scope all requests
+    // to that account and verify all three IDs before any writes.
+    if (
+      !(error instanceof Stripe.errors.StripePermissionError) ||
+      !key.startsWith("rk_live_") ||
+      !options.products ||
+      !planIds.every((id) => /^prod_[a-zA-Z0-9]+$/.test(options.products![id]))
+    )
+      throw error;
+    stripe = new Stripe(key, { stripeAccount: accountId });
+  }
   const [settings, registrations] = await Promise.all([
     stripe.tax.settings.retrieve(),
     stripe.tax.registrations.list({ status: "active", limit: 1 }),
   ]);
-  if (
-    !settings.livemode ||
-    settings.status !== "active" ||
-    !registrations.data.length
-  )
+  if (!settings.livemode || settings.status !== "active")
     throw Error(
-      "Review Stripe Tax settings and active registrations before launching automatic tax.",
+      "Confirm the live Stripe Tax head office before launching automatic tax.",
     );
-  await stripe.taxCodes.retrieve(taxCode);
+  confirmRegistrationPolicy(
+    registrations.data.length > 0,
+    options.registrationPolicy,
+  );
+  if (!options.products) await stripe.taxCodes.retrieve(taxCode);
   const url = site + "/api/stripe/webhook";
   for await (const endpoint of stripe.webhookEndpoints.list({ limit: 100 })) {
     if (endpoint.url === url)
@@ -167,7 +215,7 @@ export async function prepareLiveBilling(
         "A webhook already exists. Check its settings and signing secret before continuing.",
       );
   }
-  const catalog = await prepareCatalog(stripe, true, taxCode);
+  const catalog = await prepareCatalog(stripe, true, taxCode, options.products);
   const hook = await stripe.webhookEndpoints.create(
     {
       url,
