@@ -11,7 +11,7 @@ export default function Privacy() {
       sections={[
         [
           "What we collect",
-          "Hosts provide login details, an inquiry address, a business profile, service areas, images, gear, rates, availability and billing information. We record account activity, agreement versions, invitations, subscription status, support requests and moderation actions. Stripe handles payment credentials. We receive billing identifiers and subscription details.",
+          "Hosts provide login details, an inquiry address, a business profile, service areas, images, gear, rates, availability and billing information. We record account activity, agreement versions, promo code use, subscription status, support requests and moderation actions. Stripe handles payment credentials. We receive billing identifiers and subscription details.",
           "If you contact a host, we collect your name, email address, selected gear, trip dates, location and message. Support forms also collect what you choose to share, such as a website or reported listing. Avoid adding sensitive information, payment details or personal information about children.",
         ],
         [
@@ -25,12 +25,12 @@ export default function Privacy() {
         ],
         [
           "Cookies and analytics",
-          "We use browser storage for sign-in, saved favorites, plan selection and your privacy choices. If you opt in, we count interactions like page visits, listing views, account setup, subscriptions and inquiries. We may associate outreach campaign tags with a host account. Google Analytics may use cookies, device and traffic information to measure these events. We do not include inquiry messages, voice transcripts or email fields in our analytics events.",
+          "We use browser storage for sign-in, saved favorites, plan selection, your pending promo code and your privacy choices. If you opt in, we count interactions like page visits, listing views, account setup, subscriptions and inquiries. We may associate outreach campaign tags with a host account. Google Analytics may use cookies, device and traffic information to measure these events. We do not include inquiry messages, voice transcripts or email fields in our analytics events.",
           "Choose Cookie settings in the footer to change your preference. Declining optional analytics does not affect your ability to browse or publish. You can clear saved items and preferences in your browser. Service logs and abuse prevention may use network information such as IP addresses, request details and hashed rate limits.",
         ],
         [
           "How we use and share information",
-          "We use information to provide the directory, deliver messages, bill suppliers, prevent abuse, provide support, improve the service and meet legal obligations. Operational email includes account verification, publication, inquiry and offer-expiration notices. Manage optional setup reminders and monthly reports in Billing.",
+          "We use information to provide the directory, deliver messages, bill suppliers, prevent abuse, provide support, improve the service and meet legal obligations. Operational email includes account verification, publication, inquiry and trial and billing reminders. Manage optional setup reminders and monthly reports in Billing.",
           "Our providers include Vercel for hosting, Google Firebase for authentication, Supabase for storage, Resend for email and Stripe for billing. Providers may process data in the United States or other countries. We may disclose information when legally required, to protect people or rights, or in a business transfer. We do not sell your personal information.",
         ],
         [

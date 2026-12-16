@@ -14,7 +14,7 @@ export async function lockCheckout(
       await db`select trial_end from hag.members where id=${uid}`;
     if (member?.trial_end && !hadOffer)
       throw new RequestError(
-        "Your founding offer was activated. Refresh Billing to continue.",
+        "Your offer was activated. Refresh Billing to continue.",
         409,
       );
     const [row] =
@@ -57,14 +57,29 @@ export async function handleSubscription(
       )
         return;
     }
-    const { plan, published } = entitlement(sub);
+    const { plan, published: eligible } = entitlement(sub);
     const saved =
       await tx`insert into hag.subscriptions(id,host_id,customer,status,plan,event_time,created,period_end) values
  (${sub.id},${host.id},${customer},${sub.status},${plan},${event.created},${sub.created},${sub.items.data[0].current_period_end})
  on conflict(id) do update set status=excluded.status,plan=excluded.plan,event_time=excluded.event_time,period_end=excluded.period_end
  where subscriptions.host_id=excluded.host_id and subscriptions.event_time<=excluded.event_time returning id`;
     if (saved.length) {
-      await tx`update hag.hosts set subscription=${sub.id},status=${sub.status},plan=${plan},published=${published},updated_at=now() where id=${host.id}`;
+      const billing = {
+        cadence:
+          sub.items.data[0].price.recurring?.interval === "year"
+            ? "year"
+            : "month",
+        trialUntil: sub.status === "trialing" ? sub.trial_end : null,
+        periodEnd: sub.items.data[0].current_period_end,
+        cancelAtEnd: !!(sub.cancel_at_period_end || sub.cancel_at),
+      };
+      const claimed =
+        eligible && sub.metadata?.promo_hash
+          ? await tx`update hag.invites set used_at=coalesce(used_at,now()) where code_hash=${sub.metadata.promo_hash} and redeemed=${host.id} and not canceled returning code_hash`
+          : [];
+      const published =
+        eligible && (sub.status !== "trialing" || claimed.length === 1);
+      await tx`update hag.hosts set profile=profile || jsonb_build_object('billing',${db.json(billing)}::jsonb), subscription=${sub.id},status=${sub.status},plan=${plan},published=${published},updated_at=now() where id=${host.id}`;
       if (published)
         await tx`insert into hag.mail(id,kind,recipient_id)values(${"published-" + host.id},'published',${host.id}) on conflict do nothing`;
     }

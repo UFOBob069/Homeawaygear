@@ -5,7 +5,6 @@ import { track } from "@/lib/analytics";
 const topics = {
   support: "General or billing help",
   setup: "Free storefront setup",
-  founding: "Founding host invitation",
   privacy: "Privacy request",
   report: "Report a listing",
 };
@@ -41,7 +40,7 @@ export function SupportForm({
       const r = await res.json();
       if (!res.ok) throw Error(r.error);
       done(r.ref);
-      if (kind === "setup" || kind === "founding") track("setup_request");
+      if (kind === "setup") track("setup_request");
     } catch {
       err(
         "Couldn’t send your request. Check the form or email david@homeawaygear.com.",
@@ -71,13 +70,6 @@ export function SupportForm({
           ))}
         </select>
       </label>
-      {kind === "founding" && (
-        <p>
-          New hosts can request one of 100 invitations. Get 90 days from
-          activation, with no card and no automatic renewal. Use the same email
-          you’ll use to sign up.
-        </p>
-      )}
       {kind === "setup" && (
         <p>
           Share your existing rental website. We’ll contact you about getting
@@ -95,9 +87,9 @@ export function SupportForm({
           required
         />
       </label>
-      {(kind === "founding" || kind === "setup") && (
+      {kind === "setup" && (
         <label>
-          Business website {kind === "founding" ? "(optional)" : ""}
+          Business website
           <input
             name="website"
             required={kind === "setup"}
@@ -109,9 +101,7 @@ export function SupportForm({
       )}
       <input type="hidden" name="company_site" value="" />
       <label>
-        {kind === "founding"
-          ? "Where do you rent gear and what do you offer?"
-          : "Message"}
+        Message
         <textarea
           name="message"
           rows={4}
@@ -126,11 +116,7 @@ export function SupportForm({
       </p>
       {error && <p role="alert">{error}</p>}
       <button className="action" disabled={busy}>
-        {busy
-          ? "Sending…"
-          : kind === "founding"
-            ? "Request an invitation"
-            : "Send request"}
+        {busy ? "Sending…" : "Send request"}
       </button>
     </form>
   );

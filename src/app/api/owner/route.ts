@@ -9,13 +9,13 @@ export const GET = route(async (req) => {
   const db = sqlDB();
   const [members, requests, invites, mail, activity, review] =
     await Promise.all([
-      db`select m.id,m.email,m.source,m.campaign,m.medium,m.joined_at,d.profile->>'businessName' as name,d.profile->>'contactEmail' as contact,d.city,d.region,d.slug,d.verified,d.trial_end,d.published,d.plan,d.status,d.paid,m.paused,
+      db`select m.id,m.email,m.source,m.campaign,m.medium,m.joined_at,d.profile->>'businessName' as name,d.profile->>'contactEmail' as contact,d.city,d.region,d.slug,d.verified,coalesce(to_timestamp((d.profile->'billing'->>'trialUntil')::double precision),d.trial_end) as trial_end,d.published,d.plan,d.status,(d.paid and d.status='active') as paid,d.profile->'billing'->>'cadence' as cadence,m.paused,
  (select count(*)::int from hag.inquiries where host_id=m.id) as leads,
  (select count(*)::int from hag.items where host_id=m.id) as items,
  (select coalesce(json_agg(json_build_object('name',item->>'name','category',item->>'category','id',id)), '[]'::json) from hag.items where host_id=m.id) as inventory
  from hag.members m left join hag.directory d on d.id=m.id order by m.joined_at desc`,
       db`select * from hag.requests order by resolved,created_at desc limit 500`,
-      db`select code_hash,email,plan,expires,used_at,canceled from hag.invites order by created_at desc limit 500`,
+      db`select code_hash,email,plan,expires,used_at,redeemed is not null as started,expires<=now() as expired,canceled from hag.invites order by created_at desc limit 500`,
       db`select m.kind,m.state,m.id,h.email,m.attempts from hag.mail m join hag.members h on h.id=m.recipient_id where m.state in ('failed','scheduled','sending') order by m.due limit 200`,
       db`select kind,sum(total)::int total from hag.activity where day>current_date-30 group by kind`,
       db`select kind,created_at,host_id from hag.reviews where status='open' order by created_at desc limit 100`,

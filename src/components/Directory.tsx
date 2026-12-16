@@ -654,8 +654,8 @@ export default function Directory({
                 <div>
                   <h2>Have gear to share?</h2>
                   <p>
-                    List from $5 a month. Talk to travelers directly and keep
-                    100% of your rental fees.
+                    List from $5 a month or $50 a year. Talk to travelers
+                    directly and keep 100% of your rental fees.
                   </p>
                 </div>
                 <Link className="action" href="/hosts">

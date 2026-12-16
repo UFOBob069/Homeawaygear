@@ -25,17 +25,17 @@ export default function Suppliers() {
         ],
         [
           "Listing fees and renewals",
-          "You can draft up to five gear types for free. Paid publication costs $5 per month for up to five types, $10 for up to 15 or $20 for unlimited types, in US dollars plus applicable tax. One listing represents one type regardless of unit quantity. Eagan Digital LLC takes no commission on rental payments.",
-          "When you confirm a paid subscription through Stripe, you authorize monthly charges to your chosen payment method until you cancel. Billing starts at checkout, even if you receive no inquiries or later remove your gear. Price changes will be communicated in advance where required.",
+          "You can draft up to five gear types for free. Starter costs $5 per month or $50 per year for up to five types. Plus costs $10 per month or $100 per year for up to 15. Unlimited costs $20 per month or $200 per year. All prices are in US dollars plus applicable tax. One listing represents one type regardless of unit quantity. Eagan Digital LLC takes no commission on rental payments.",
+          "By subscribing through Stripe, you authorize automatic monthly or yearly payments at the selected price until canceled. You pay for the full billing period upfront at checkout or when an eligible trial ends. Billing continues even without inquiries or if you remove your gear. Price changes will be communicated in advance where required.",
         ],
         [
-          "Founding invitations",
-          "Up to 100 invited new hosts may each activate one 90-day listing period for the plan named in their invitation. Invitations expire after 30 days and cannot be transferred. No card is required. Time starts on activation. There is no automatic conversion to a paid plan. Starting a subscription early ends the free period and begins paid billing immediately. After the free period, your inventory stays saved privately unless you subscribe.",
+          "Private promo codes",
+          "An eligible first-time subscriber can apply one code for the specified plan using the matching account and verified inquiry email. Codes expire 30 days after issue and cannot be transferred. Your 90-day trial starts when you complete Stripe checkout with a card. Nothing is due today. Unless you cancel before the trial ends, Stripe will charge the full monthly or annual price you selected plus applicable tax and renew your subscription at that frequency. A plan change in the Stripe portal keeps the original trial end date. The new price applies when the trial ends. Earlier card-free offers keep their original terms.",
         ],
         [
           "Changes, cancellation and refunds",
-          "Go to Dashboard, Billing, then Manage billing in Stripe to change plans or cancel. Changes take effect immediately with prorated adjustments on your next invoice. A downgrade keeps your oldest listings visible within the new limit. Cancellation stops renewal and normally keeps access through the paid period. Deleting listings or hiding a storefront does not cancel billing.",
-          "If a payment fails we may hide the storefront until resolved. Contact support about billing errors or a refund request. Partial-month refunds are not automatic. We honor applicable statutory rights. Travelers should direct rental refund requests to the host.",
+          "Go to Dashboard, Billing, then Manage billing in Stripe to cancel before renewal. Review the dates, prices and any prorated adjustments in Stripe before confirming a change. Contact support for changes unavailable in Stripe. A downgrade keeps your oldest listings visible within the new limit. Cancellation stops renewal and normally keeps access through the paid period. Deleting listings or hiding a storefront does not cancel billing.",
+          "If a payment fails we may hide the storefront until resolved. Contact support about billing errors or a refund request. Partial-period refunds are not automatic. We honor applicable statutory rights. Travelers should direct rental refund requests to the host.",
         ],
         [
           "Claims and enforcement",

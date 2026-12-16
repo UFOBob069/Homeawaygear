@@ -5,7 +5,7 @@ export const names = [
   "first_item",
   "begin_checkout",
   "subscription_activated",
-  "founding_activated",
+  "trial_started",
   "listing_view",
   "generate_lead",
   "first_inquiry",

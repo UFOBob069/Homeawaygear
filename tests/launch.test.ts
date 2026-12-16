@@ -3,12 +3,17 @@ import assert from "node:assert/strict";
 import { parseInventory, template } from "../src/lib/import";
 import { key, sqlDB, findHost } from "../src/lib/pg";
 import { lockCheckout } from "../src/lib/pg-billing";
+import type Stripe from "stripe";
+import { getStripe } from "../src/lib/stripe";
+import { POST as checkout } from "../src/app/api/stripe/create-checkout-session/route";
+import { POST as webhook } from "../src/app/api/stripe/webhook/route";
 import {
   admin,
   issueInvite,
   requestCode,
   confirmAddress,
-  redeem,
+  digest,
+  validatePromo,
   checkPublication,
 } from "../src/lib/launch";
 import { getAdminAuth } from "../src/lib/firebase-admin";
@@ -47,7 +52,7 @@ const local =
   process.env.HAG_TEST_DB === "true" &&
   process.env.FIREBASE_ADMIN_PROJECT_ID?.startsWith("demo-");
 test(
-  "verified invitations, private drafts, imports, reports, moderation, expiration and delivery",
+  "private promo codes, card checkout, webhooks, private drafts, imports, reports, moderation, expiration and delivery",
   { skip: !local },
   async (t) => {
     const db = sqlDB(),
@@ -138,37 +143,197 @@ test(
       await confirmAddress(uid, email, code);
       await assert.rejects(confirmAddress(uid, email, code));
       checkPublication((await findHost(uid))!);
-      const invitation = await issueInvite("owner", email, "plus");
+      const invalid = await issueInvite("owner", login, "plus");
+      await assert.rejects(validatePromo(uid, invalid));
+      const revoked = await issueInvite("owner", email, "plus");
+      await db`update hag.invites set canceled=true where code_hash=${digest(revoked)}`;
+      await assert.rejects(validatePromo(uid, revoked));
+      const expired = await issueInvite("owner", email, "plus");
+      await db`update hag.invites set expires=now()-interval '1 minute' where code_hash=${digest(expired)}`;
+      await assert.rejects(validatePromo(uid, expired));
+      const promo = await issueInvite("owner", email, "plus");
+      assert.match(promo, /^HAG-[A-F0-9]{12}$/);
       await assert.rejects(issueInvite("owner", email, "plus"));
-      await lockCheckout(uid, key(), 5);
-      await assert.rejects(redeem(uid, invitation), /Checkout is opening/);
-      await db`update hag.checkout set expires=0,session_id='fixture' where host_id=${uid}`;
-      await assert.rejects(
-        redeem(uid, invitation, async () => false),
-        /payment may have completed/,
+      assert.equal(
+        (await launch(request({ action: "redeem", code: promo }))).status,
+        400,
       );
-      const abandon = async (session: string, owner: string) => {
-        assert.equal(session, "fixture");
-        assert.equal(owner, uid);
-        return true;
+      const result = await (
+        await launch(request({ action: "promo", code: promo.toLowerCase() }))
+      ).json();
+      assert.equal(result.plan, "plus");
+      assert.ok(!result.hash);
+      assert.equal((await findHost(uid))!.published, false);
+      await lockCheckout(uid, key(), 5);
+      await assert.rejects(lockCheckout(uid, key(), 5), /already opening/);
+      await db`update hag.checkout set expires=0 where host_id=${uid}`;
+      Object.assign(process.env, {
+        STRIPE_SECRET_KEY: "rk_test_fixture",
+        STRIPE_WEBHOOK_SECRET: "whsec_fixture",
+        STRIPE_PRICE_STARTER: "price_starter",
+        STRIPE_PRICE_PLUS: "price_plus",
+        STRIPE_PRICE_UNLIMITED: "price_unlimited",
+        STRIPE_PRICE_STARTER_ANNUAL: "price_starter_year",
+        STRIPE_PRICE_PLUS_ANNUAL: "price_plus_year",
+        STRIPE_PRICE_UNLIMITED_ANNUAL: "price_unlimited_year",
+        STRIPE_AUTOMATIC_TAX: "true",
+      });
+      const stripe = getStripe(),
+        customer = "cus_" + uid;
+      const price = (id: string) => ({
+        id,
+        active: true,
+        currency: "usd",
+        unit_amount:
+          (id.includes("plus") ? 1000 : 500) * (id.endsWith("_year") ? 10 : 1),
+        recurring: {
+          interval: id.endsWith("_year") ? "year" : "month",
+          interval_count: 1,
+        },
+      });
+      t.mock.method(stripe.prices, "retrieve", async (id: string) => price(id));
+      t.mock.method(stripe.customers, "create", async () => ({ id: customer }));
+      t.mock.method(stripe.subscriptions, "list", async () => ({ data: [] }));
+      const sessions: Stripe.Checkout.SessionCreateParams[] = [];
+      t.mock.method(
+        stripe.checkout.sessions,
+        "create",
+        async (params: Stripe.Checkout.SessionCreateParams) => {
+          sessions.push(params);
+          return {
+            id: "cs_" + sessions.length,
+            url: "https://checkout.stripe.com/fixture",
+          };
+        },
+      );
+      t.mock.method(stripe.checkout.sessions, "retrieve", async () => ({
+        customer,
+        client_reference_id: uid,
+        status: "open",
+      }));
+      const expire = t.mock.method(
+        stripe.checkout.sessions,
+        "expire",
+        async () => ({ status: "expired" }),
+      );
+      const choice = {
+        plan: "plus",
+        cadence: "year",
+        promo,
+        trialConsent: version,
       };
-      const claims = await Promise.allSettled([
-        redeem(uid, invitation, abandon),
-        redeem(uid, invitation, abandon),
-      ]);
-      assert.equal(claims.filter((r) => r.status === "fulfilled").length, 1);
-      await assert.rejects(
-        lockCheckout(uid, key(), 5),
-        /founding offer was activated/,
+      assert.equal(
+        (await checkout(request({ ...choice, trialConsent: undefined })))
+          .status,
+        400,
       );
       assert.equal(
-        (await db`select 1 from hag.checkout where host_id=${uid}`).length,
-        0,
+        (await checkout(request({ ...choice, plan: "starter" }))).status,
+        409,
       );
+      assert.equal(
+        (await checkout(request({ ...choice, promo: "invalid" }))).status,
+        409,
+      );
+      assert.equal(sessions.length, 0);
+      assert.equal((await checkout(request({ plan: "plus" }))).status, 200);
+      assert.equal(sessions[0].subscription_data, undefined);
+      assert.equal(sessions[0].line_items?.[0].price, "price_plus");
+      assert.equal(
+        (await checkout(request({ ...choice, cadence: "month" }))).status,
+        200,
+      );
+      assert.equal((await checkout(request(choice))).status, 200);
+      assert.equal(expire.mock.callCount(), 2);
+      const params = sessions[2];
+      assert.equal(params.line_items?.[0].price, "price_plus_year");
+      assert.equal(params.automatic_tax?.enabled, true);
+      assert.equal(params.payment_method_collection, "always");
+      assert.deepEqual(params.allowed_payment_method_types, ["card"]);
+      assert.equal(params.subscription_data?.trial_period_days, 90);
+      assert.equal(
+        params.subscription_data?.trial_settings?.end_behavior
+          .missing_payment_method,
+        "cancel",
+      );
+      assert.equal(
+        params.subscription_data?.metadata?.promo_hash,
+        digest(promo),
+      );
+      assert.equal((await findHost(uid))!.published, false);
+      const now = Math.floor(Date.now() / 1000);
+      const sub = {
+        id: "sub_" + uid,
+        status: "trialing",
+        customer,
+        created: now,
+        metadata: params.subscription_data?.metadata,
+        trial_end: now + 90 * 86400,
+        default_payment_method: "",
+        latest_invoice: { status: "paid" },
+        items: {
+          data: [
+            {
+              current_period_end: now + 90 * 86400,
+              price: price("price_plus_year"),
+            },
+          ],
+        },
+      };
+      t.mock.method(stripe.subscriptions, "retrieve", async () => sub);
+      let sequence = 0;
+      async function notify() {
+        const payload = JSON.stringify({
+          id: "evt_" + uid + ++sequence,
+          type: "customer.subscription.updated",
+          created: now + sequence,
+          data: { object: { id: sub.id } },
+        });
+        const signature = stripe.webhooks.generateTestHeaderString({
+          payload,
+          secret: "whsec_fixture",
+        });
+        assert.equal(
+          (
+            await webhook(
+              new Request("http://localhost/api/stripe/webhook", {
+                method: "POST",
+                body: payload,
+                headers: { "stripe-signature": signature },
+              }),
+            )
+          ).status,
+          200,
+        );
+      }
+      await notify();
+      assert.equal((await findHost(uid))!.published, false);
+      sub.default_payment_method = "pm_fixture";
+      await notify();
+      await notify();
       const trial = (await findHost(uid))!;
       assert.equal(trial.plan, "plus");
       assert.equal(trial.published, true);
-      assert.equal(trial.stripeCustomerId, null);
+      assert.equal(trial.paid, false);
+      assert.equal(trial.billing?.cadence, "year");
+      assert.equal(trial.stripeCustomerId, customer);
+      assert.equal(trial.billing?.trialUntil, sub.trial_end);
+      assert.ok(
+        (
+          await db`select used_at from hag.invites where code_hash=${digest(promo)}`
+        )[0].used_at,
+      );
+      assert.equal((await checkout(request(choice))).status, 409);
+      assert.equal(
+        (await profile(request({ ...host, billing: { cadence: "month" } })))
+          .status,
+        200,
+      );
+      assert.equal((await findHost(uid))?.billing?.cadence, "year");
+      assert.equal(
+        events.filter((e) => e.subject.includes("storefront is live")).length,
+        1,
+      );
       const listing = (await loadCatalog(slug)).rentals[0];
       assert.equal(listing.name, "Beach chair");
       assert.equal(
@@ -217,7 +382,8 @@ test(
         200,
       );
       assert.equal((await loadCatalog(slug)).rentals.length, 1);
-      await db`update hag.members set trial_end=now()+interval '7 days' where id=${uid}`;
+      sub.trial_end = now + 7 * 86400;
+      await notify();
       await schedule();
       await schedule();
       await flush(uid);
@@ -225,7 +391,18 @@ test(
         events.filter((e) => e.subject.includes("ending")).length,
         1,
       );
-      await db`update hag.members set trial_end=now()-interval '1 day' where id=${uid}`;
+      assert.ok(
+        events.some(
+          (e) =>
+            e.subject.includes("ending") && e.text.includes("$100 per year"),
+        ),
+      );
+      sub.status = "active";
+      await notify();
+      assert.equal((await findHost(uid))?.paid, true);
+      sub.status = "canceled";
+      await notify();
+      await assert.rejects(validatePromo(uid, promo));
       assert.equal((await loadCatalog(slug)).rentals.length, 0);
       assert.equal((await (await preview(request())).json()).rentals.length, 1);
       await enqueue("welcome", uid);
@@ -238,8 +415,8 @@ test(
       await db`delete from hag.mail where recipient_id=${uid}`;
       await db`delete from hag.activity where scope=${uid}`;
       await db`delete from hag.requests where id=${requestId}`;
-      await db`delete from hag.moderation where target=${uid} or target in (select code_hash from hag.invites where email=${email})`;
-      await db`delete from hag.invites where email=${email}`;
+      await db`delete from hag.moderation where target=${uid} or target in (select code_hash from hag.invites where email in (${email},${login}))`;
+      await db`delete from hag.invites where email in (${email},${login})`;
       await db`delete from hag.members where id=${uid}`;
       await db`delete from hag.hosts where id=${uid}`;
       await db.end();

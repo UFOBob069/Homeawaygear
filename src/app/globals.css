@@ -1628,6 +1628,98 @@ footer .brand img {
   line-height: 1.6;
   margin-top: 10px;
 }
+.cycleSwitch {
+  margin: 24px auto 18px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px;
+  background: #edf3f3;
+  border-radius: 40px;
+  display: flex;
+  align-items: stretch;
+}
+.cycleSwitch button {
+  font-weight: 750;
+  font-size: 15px;
+  border-radius: 32px;
+  padding: 11px 18px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.2;
+}
+.cycleSwitch [aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+  box-shadow: 0 2px 4px #1436401a;
+}
+.cycleSwitch span {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 8px;
+  color: #07514d;
+  background: #a9f0d7;
+  border-radius: 16px;
+}
+.planCost {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 2px;
+}
+.planCost b,
+.trialPrice {
+  color: #006e65;
+}
+.offerBox {
+  background: #f3fbf9;
+  border: 1px solid #acdcd3;
+  padding: 22px;
+  border-radius: 20px;
+  margin: 22px 0;
+}
+.offerBox .cycleSwitch {
+  margin: 0;
+}
+.offerBox h2 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.offerBox .checkRow {
+  cursor: pointer;
+  line-height: 1.45;
+}
+.codeEntry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.codeEntry input {
+  flex: 1;
+  min-width: 160px;
+  font-size: 16px;
+}
+@media (max-width: 520px) {
+  .cycleSwitch button {
+    font-size: 14px;
+    padding: 10px 11px;
+    gap: 5px;
+  }
+  .cycleSwitch span {
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+  .offerBox {
+    padding: 16px;
+  }
+  .offerBox .cycleSwitch button {
+    padding: 10px 8px;
+  }
+  .plan img {
+    max-width: 52px;
+  }
+}
 .plans {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2765,7 +2857,7 @@ footer .wrap {
   text-transform: uppercase;
   color: #08665e;
 }
-.founders {
+.hostBenefits {
   border-radius: 30px;
   background: #e4f7f4;
   display: grid;
@@ -2775,19 +2867,19 @@ footer .wrap {
   margin-top: 34px;
   max-width: 1110px;
 }
-.founders > div {
+.hostBenefits > div {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 13px;
 }
-.founders h2,
+.hostBenefits h2,
 .ownerPage h2 {
   font-size: clamp(22px, 3vw, 31px);
   line-height: 1.17;
   letter-spacing: -0.035em;
 }
-.founders p {
+.hostBenefits p {
   line-height: 1.6;
   max-width: 42ch;
 }
@@ -2950,12 +3042,12 @@ footer .wrap {
 }
 @media (max-width: 740px) {
   .helpPage,
-  .founders {
+  .hostBenefits {
     grid-template-columns: 1fr;
     gap: 26px;
     margin: 30px auto;
   }
-  .founders {
+  .hostBenefits {
     padding: 25px;
   }
   .ownerGrid {

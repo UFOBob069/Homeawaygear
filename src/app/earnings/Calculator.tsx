@@ -2,7 +2,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { plans, planIds, type Plan, itemLimitText } from "@/lib/plans";
+import { annualEnabled, BillingCycle } from "@/components/Plans";
+import {
+  type Cadence,
+  plans,
+  planIds,
+  type Plan,
+  itemLimitText,
+} from "@/lib/plans";
 import { comparison } from "@/lib/earnings";
 const fmt = (n: number) =>
   n.toLocaleString("en-US", {
@@ -11,10 +18,11 @@ const fmt = (n: number) =>
     minimumFractionDigits: n % 1 ? 2 : 0,
   });
 export default function Calculator() {
+  const [cycle, setCycle] = useState<Cadence>(annualEnabled ? "year" : "month");
   const [gross, setGross] = useState("500"),
     [tier, select] = useState<Plan>("starter");
   const revenue = Math.max(0, Math.min(1000000, Number(gross) || 0)),
-    rows = comparison(revenue, tier);
+    rows = comparison(revenue, tier, cycle);
   return (
     <section className="feeCalc">
       <div>
@@ -47,6 +55,7 @@ export default function Calculator() {
           <span>$0</span>
           <span>$5,000</span>
         </p>
+        <BillingCycle value={cycle} onChange={setCycle} />
         <fieldset>
           <legend>How many gear types?</legend>
           {planIds.map((key, i) => (
@@ -64,7 +73,11 @@ export default function Calculator() {
                 src={"/categories/" + ["baby", "camp", "water"][i] + ".webp"}
               />
               <span>{itemLimitText(key)}</span>
-              <b>{fmt(plans[key].price)}/mo</b>
+              <b>
+                {cycle === "year"
+                  ? fmt(plans[key].annual) + "/yr"
+                  : fmt(plans[key].price) + "/mo"}
+              </b>
             </label>
           ))}
         </fieldset>
@@ -94,11 +107,13 @@ export default function Calculator() {
                 ? i === 1
                   ? "service fee at 10%"
                   : "platform fee at 22%"
-                : "flat fee · 0% commission"}
+                : cycle === "year"
+                  ? "monthly average · paid annually"
+                  : "flat fee · 0% commission"}
             </small>
           </div>
         ))}
-        <Link className="action" href="/hosts">
+        <Link className="action" href="/hosts#plans">
           Explore host plans <ArrowRight size={18} />
         </Link>
       </div>

@@ -1,3 +1,4 @@
+import { amount, isPlan, isCadence } from "./plans";
 import { sqlDB } from "./pg";
 const site = "https://www.homeawaygear.com";
 export async function sendMail(
@@ -41,6 +42,9 @@ export async function schedule() {
   const db = sqlDB();
   await db`insert into hag.mail(id,kind,recipient_id)
  select 'reminder-'||d.id,'reminder',d.id from hag.directory d where d.verified and d.updates and d.created_at<now()-interval '24 hours' and not d.paused and not exists(select 1 from hag.items i where i.host_id=d.id)
+ union all select 'trial-reminder-'||d.subscription,'trial-reminder',d.id from hag.directory d
+ where d.status='trialing' and d.subscription is not null and (d.profile->'billing'->>'cancelAtEnd')='false'
+ and to_timestamp((d.profile->'billing'->>'trialUntil')::double precision) between now() and now()+interval '8 days'
  union all select 'expiry-'||d.id,'expiry',d.id from hag.directory d where d.trial_end>now() and d.trial_end<=now()+interval '8 days' and d.subscription is null
  union all select 'monthly-'||to_char(current_date,'YYYY-MM')||'-'||d.id,'monthly',d.id from hag.directory d where d.updates and d.published and extract(day from current_date)=1 and d.created_at<date_trunc('month',current_date)
  union all select 'published-'||d.id,'published',d.id from hag.directory d where d.published
@@ -54,7 +58,39 @@ async function deliver(job: {
   const db = sqlDB(),
     uid = job.recipient_id;
   const [host] = await db`select * from hag.directory where id=${uid}`;
-  if (!host?.verified || host.paused) return "skipped";
+  if (!host) return "skipped";
+  const billing = host.profile.billing;
+  const terms =
+    host.status === "trialing" &&
+    isPlan(host.plan) &&
+    isCadence(billing?.cadence) &&
+    !billing.cancelAtEnd &&
+    billing.trialUntil > Date.now() / 1000
+      ? "Your trial ends on " +
+        new Date(billing.trialUntil * 1000).toUTCString() +
+        ". Your card will be charged $" +
+        amount(host.plan, billing.cadence) +
+        " per " +
+        billing.cadence +
+        " plus applicable tax until canceled. To avoid a charge, cancel before then using Manage billing in Stripe at " +
+        site +
+        "/dashboard/billing"
+      : "";
+  // The account email was verified for the promo even if the inquiry inbox changes.
+  if (job.kind === "trial-reminder") {
+    if (!terms || job.id !== "trial-reminder-" + host.subscription)
+      return "skipped";
+    const [member] = await db`select email from hag.members where id=${uid}`;
+    return member
+      ? sendMail(
+          job.id,
+          member.email,
+          "Your HomeAwayGear trial is ending",
+          terms,
+        )
+      : "skipped";
+  }
+  if (!host.verified || host.paused) return "skipped";
   const send = (subject: string, body: string, reply?: string) =>
     sendMail(job.id, host.profile.contactEmail, subject, body, reply);
   const live = site + "/p/" + host.slug,
@@ -78,14 +114,15 @@ async function deliver(job: {
               live +
               "\nCheck your inquiry inbox at " +
               site +
-              "/dashboard/leads",
+              "/dashboard/leads" +
+              (terms ? "\n\n" + terms : ""),
           )
         : "skipped";
     case "expiry":
       return host.trial_end && !host.subscription
         ? send(
             "Your free listing period is ending",
-            "Your founding period ends on " +
+            "Your free period ends on " +
               new Date(host.trial_end).toISOString().slice(0, 10) +
               " (UTC). Your saved gear will become private. No payment will be taken automatically. Review your options at " +
               site +

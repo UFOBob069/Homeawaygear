@@ -1,17 +1,10 @@
 "use client";
 import type { Provider } from "@/types";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { hostRequest } from "@/lib/host-client";
-import { track } from "@/lib/analytics";
 import { version } from "@/lib/policies";
 export function Publish({ host, count }: { host: Provider; count: number }) {
-  const [invite, setInvite] = useState("");
-  useEffect(() => {
-    try {
-      setInvite(sessionStorage.getItem("hag-invite") || "");
-    } catch {}
-  }, []);
   const [sent, setSent] = useState(false),
     [busy, wait] = useState(false),
     [message, note] = useState("");
@@ -32,13 +25,6 @@ export function Publish({ host, count }: { host: Provider; count: number }) {
         );
       }
       if (result.confirmed) note("Email confirmed.");
-      if (result.activated) {
-        try {
-          sessionStorage.removeItem("hag-invite");
-        } catch {}
-        track("founding_activated");
-        note("Your 90 days have started. No card is on file for this offer.");
-      }
     } catch (e) {
       note((e as Error).message);
     } finally {
@@ -130,9 +116,7 @@ export function Publish({ host, count }: { host: Provider; count: number }) {
         </Link>
       ) : host.trialEnd && !host.stripeSubscriptionId ? (
         <p>
-          {host.published
-            ? "Your founding offer ends"
-            : "Your founding offer ended"}{" "}
+          {host.published ? "Your free period ends" : "Your free period ended"}{" "}
           on{" "}
           {new Date(host.trialEnd).toLocaleDateString("en-US", {
             dateStyle: "long",
@@ -140,34 +124,6 @@ export function Publish({ host, count }: { host: Provider; count: number }) {
           . It won’t renew automatically. Choosing a paid plan starts billing
           immediately.
         </p>
-      ) : !host.stripeSubscriptionId ? (
-        <details open={!!invite || undefined}>
-          <summary>
-            {invite
-              ? "Your founding invitation"
-              : "Have a founding host invitation?"}
-          </summary>
-          <form className="launchPanel" onSubmit={form("redeem")}>
-            <p>
-              Publish for 90 days with the plan on your invitation. No card or
-              automatic renewal. Use the same email you were invited with.
-            </p>
-            <label>
-              Invitation code
-              <input
-                required
-                name="code"
-                autoComplete="off"
-                defaultValue={invite}
-                key={invite}
-                maxLength={40}
-              />
-            </label>
-            <button disabled={busy} className="action">
-              Start my 90 days
-            </button>
-          </form>
-        </details>
       ) : null}
       {message && <p role="status">{message}</p>}
       <label className="checkRow">

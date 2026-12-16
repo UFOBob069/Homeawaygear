@@ -24,10 +24,11 @@ export default function Earnings() {
           <section className="earnNotes">
             <h2>What the comparison includes</h2>
             <p>
-              We subtract one monthly listing fee or a percentage of rental
-              revenue. You arrange rentals and collect payments directly on
-              HomeAwayGear. Other platforms may include services such as payment
-              processing, support or protection.
+              We subtract a monthly listing fee or a percentage of rental
+              revenue. For annual plans, we divide the upfront price by 12 to
+              show the average monthly cost. You arrange rentals and collect
+              payments directly on HomeAwayGear. Other platforms may include
+              services such as payment processing, support or protection.
             </p>
             <p>
               <a href="https://www.babyquip.com/signup">BabyQuip</a> lists a 22%

@@ -57,7 +57,7 @@ export function profile(r: Row) {
     verified: r.verified,
     paused: r.paused,
     trialEnd: r.trial_end,
-    paid: r.paid,
+    paid: r.paid && r.status === "active",
     updates: r.updates,
     agreement: r.version,
     stripeCustomerId: r.customer,

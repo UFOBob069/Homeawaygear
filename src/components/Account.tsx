@@ -17,7 +17,7 @@ import { Navbar } from "./layout/Navbar";
 import toast from "react-hot-toast";
 import { Eye, EyeOff, ArrowRight } from "lucide-react";
 import { useAuth } from "@/lib/hooks";
-import { isPlan, plans } from "@/lib/plans";
+import { isPlan, plans, isCadence, amount } from "@/lib/plans";
 
 export function AccountForm({
   signup = false,
@@ -34,20 +34,19 @@ export function AccountForm({
   const router = useRouter();
   const [invited, setInvited] = useState(false);
   useEffect(() => {
-    if (!embedded) return;
-    const match = location.hash.match(/^#invite=([a-f0-9]{36})$/);
+    const match = location.hash.match(/^#promo=(HAG-[A-F0-9]{12})$/i);
     try {
       if (match) {
-        sessionStorage.setItem("hag-invite", match[1]);
+        sessionStorage.setItem("hag-promo", match[1]);
         history.replaceState(
           history.state,
           "",
           location.pathname + location.search,
         );
       }
-      setInvited(!!sessionStorage.getItem("hag-invite"));
+      setInvited(!!sessionStorage.getItem("hag-promo"));
     } catch {}
-  }, [embedded]);
+  }, []);
   async function submit(action: "account" | "google" | "reset") {
     setBusy(true);
     try {
@@ -77,7 +76,14 @@ export function AccountForm({
         }
       }
       const plan = new URLSearchParams(location.search).get("plan");
-      if (signup && isPlan(plan)) sessionStorage.setItem("host-plan", plan);
+      const cadence = new URLSearchParams(location.search).get("cadence");
+      if (signup && isPlan(plan)) {
+        sessionStorage.setItem("host-plan", plan);
+        sessionStorage.setItem(
+          "host-cadence",
+          isCadence(cadence) ? cadence : "month",
+        );
+      }
       router.replace(
         !signup && new URLSearchParams(location.search).get("next") === "admin"
           ? "/admin"
@@ -113,7 +119,7 @@ export function AccountForm({
           href={invited ? "/dashboard/billing" : "/dashboard"}
           className="action"
         >
-          {invited ? "Continue with invitation" : "Open dashboard"}{" "}
+          {invited ? "Continue with my offer" : "Open dashboard"}{" "}
           <ArrowRight size={18} />
         </Link>
       </div>
@@ -132,10 +138,11 @@ export function AccountForm({
       )}
       {invited && (
         <p className="notice">
-          <b>Founding host invitation</b>
+          <b>Your private offer · 90 days free</b>
           <br />
-          Use your invited email. After adding gear, confirm your 90 free days
-          in Billing. No automatic renewal.
+          Use the email that received this link. Add gear, then apply your saved
+          code in Billing. A card is required at checkout. Your plan renews at
+          the selected price after 90 days unless you cancel.
         </p>
       )}
       {signup && (
@@ -247,9 +254,11 @@ export function AccountForm({
 export default function Account({
   signup = false,
   plan,
+  cadence,
 }: {
   signup?: boolean;
   plan?: string;
+  cadence?: string;
 }) {
   return (
     <div className="authPage min-h-screen">
@@ -264,8 +273,9 @@ export default function Account({
               ? (isPlan(plan)
                   ? plans[plan].title +
                     " · $" +
-                    plans[plan].price +
-                    "/month when you publish. "
+                    amount(plan, cadence === "year" ? "year" : "month") +
+                    (cadence === "year" ? "/year" : "/month") +
+                    " when you publish. "
                   : "") + "Draft your first listing free. No card required."
               : "Log in to manage your gear."}
           </p>

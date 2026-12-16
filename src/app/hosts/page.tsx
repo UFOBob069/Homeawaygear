@@ -43,7 +43,8 @@ export default function Hosts() {
             <div className="hostCard" id="start">
               <h2>Start your storefront</h2>
               <p>
-                No card needed. Publish from <a href="#plans">$5/month</a>.
+                Draft for free. Publish from{" "}
+                <a href="#plans">$5/month or $50/year</a>.
               </p>
               <AccountForm signup embedded />
               {process.env.NEXT_PUBLIC_HOST_BILLING !== "enabled" && (
@@ -86,17 +87,17 @@ export default function Hosts() {
             </div>
           ))}
         </section>
-        <section className="wrap founders">
+        <section className="wrap hostBenefits">
           <div>
-            <span className="eyebrow">Founding hosts · 100 places</span>
-            <h2>List free for 90 days</h2>
+            <span className="eyebrow">Annual billing</span>
+            <h2>Save two months every year</h2>
             <p>
-              By invitation for new hosts. Your 90 days start when you publish.
-              No card or automatic renewal. Keep your drafts if you decide to
-              stop.
+              List up to five gear types for $50 a year. That’s $10 less than
+              paying $5 each month. Get the same two months of savings on Plus
+              and Unlimited.
             </p>
-            <Link className="action" href="/support?kind=founding">
-              Request an invitation
+            <Link className="action" href="#plans">
+              Compare plans
             </Link>
           </div>
           <div>
@@ -112,7 +113,7 @@ export default function Hosts() {
           </div>
         </section>
         <div id="plans" className="wrap pricing">
-          <h2>One monthly listing fee</h2>
+          <h2>One simple listing fee</h2>
           <p>
             Three identical car seats count as one gear type. Add a crib and a
             stroller and you’re at three.
@@ -131,7 +132,8 @@ export default function Hosts() {
               <p>
                 Create an account and save up to five gear types privately. You
                 only pay when you choose a paid plan to publish. A listing
-                subscription renews monthly, even in months without rentals.
+                subscription renews monthly or annually, even in months without
+                rentals.
               </p>
             </details>
             <details>
@@ -155,11 +157,10 @@ export default function Hosts() {
             <details>
               <summary>Can I change plans or cancel?</summary>
               <p>
-                Change plans anytime in Billing. Changes take effect right away.
-                Your next invoice reflects the time you spent on each plan. If
-                you downgrade, your oldest listings stay visible up to the new
-                limit. The rest stay saved privately. If you cancel, your
-                storefront stays online through the end of your paid month.
+                Open Billing to manage or cancel your subscription in Stripe.
+                Review any changes to your billing date or price before
+                confirming. If you downgrade, gear over the new limit stays
+                saved privately. Cancel before renewal to avoid the next charge.
               </p>
             </details>
           </div>

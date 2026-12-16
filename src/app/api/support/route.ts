@@ -7,7 +7,7 @@ export const POST = route(async (req) => {
   await publicLimit(req, "support", 12);
   const input = z
     .object({
-      kind: z.enum(["support", "setup", "privacy", "report", "founding"]),
+      kind: z.enum(["support", "setup", "privacy", "report"]),
       email: z.email().max(254),
       message: z.string().trim().min(5).max(2400),
       website: z.union([

@@ -6,18 +6,30 @@ import {
 } from "@/lib/stripe";
 import { providerFor, route, RequestError } from "@/lib/api";
 import { getAdminDb } from "@/lib/firebase-admin";
-import { isPlan, limitFor } from "@/lib/plans";
+import { z } from "zod";
+import { version } from "@/lib/policies";
+import { planIds, limitFor, promoDays, amount } from "@/lib/plans";
 import { sqlDB, usePostgres } from "@/lib/pg";
 import { lockCheckout } from "@/lib/pg-billing";
 import { randomUUID } from "node:crypto";
-import { checkPublication } from "@/lib/launch";
+import { checkPublication, validatePromo } from "@/lib/launch";
 import { checkoutReady } from "@/lib/billing-config.mjs";
 
 export const POST = route(async (req) => {
   const { provider } = await providerFor(req);
-  const { plan } = await req.json();
-  if (!isPlan(plan)) throw new RequestError("Choose a valid plan.");
-  if (!checkoutReady())
+  const { plan, cadence, promo, trialConsent } = z
+    .strictObject({
+      plan: z.enum(planIds),
+      cadence: z.enum(["month", "year"]).default("month"),
+      promo: z.string().trim().min(1).max(80).optional(),
+      trialConsent: z.literal(version).optional(),
+    })
+    .parse(await req.json());
+  if (!!promo !== !!trialConsent || (promo && !usePostgres))
+    throw new RequestError(
+      "Apply the code and confirm the renewal terms before checkout.",
+    );
+  if (!checkoutReady(process.env, cadence === "year"))
     throw new RequestError(
       "Paid publishing isn’t available yet. No payment was taken.",
       503,
@@ -26,7 +38,7 @@ export const POST = route(async (req) => {
   const stripe = getStripe(),
     db = usePostgres ? null : getAdminDb(),
     base = billingUrl();
-  const price = await checkedPrice(plan);
+  const price = await checkedPrice(plan, cadence);
   const limit = limitFor(plan);
   if (
     db &&
@@ -41,7 +53,7 @@ export const POST = route(async (req) => {
   )
     throw new RequestError("Choose a plan that fits your inventory.", 409);
 
-  // Serialise different tabs and plan choices, and reuse or expire an open checkout.
+  // Serialise different tabs and plan choices, and expire an open checkout.
   const lock = db?.collection("billingLocks").doc(provider.id);
   const attempt = randomUUID();
   const previous =
@@ -64,6 +76,7 @@ export const POST = route(async (req) => {
   const tax = process.env.STRIPE_AUTOMATIC_TAX === "true";
   let sessionId = previous;
   try {
+    const offer = promo ? await validatePromo(provider.id, promo, plan) : null;
     let customer = provider.stripeCustomerId;
     if (!customer) {
       const created = await stripe.customers.create(
@@ -93,23 +106,56 @@ export const POST = route(async (req) => {
         "Manage your existing subscription in Billing.",
         409,
       );
+    if (offer && subs.data.some((s) => s.status !== "incomplete_expired"))
+      throw new RequestError("This offer is for first-time subscribers.", 409);
     if (previous) {
-      const old = await stripe.checkout.sessions.retrieve(previous, {
-        expand: ["line_items"],
-      });
-      if (old.status === "open") {
-        if (
-          !!old.automatic_tax?.enabled === tax &&
-          old.line_items?.data[0]?.price?.id === price &&
-          old.url
-        )
-          return { url: old.url };
+      const old = await stripe.checkout.sessions.retrieve(previous);
+      if (old.client_reference_id !== provider.id || old.customer !== customer)
+        throw new RequestError(
+          "Please contact support to check your billing account.",
+          409,
+        );
+      if (old.status === "open")
         await stripe.checkout.sessions.expire(previous);
-      }
+      if (old.status === "complete" && (!subs.data.length || offer))
+        throw new RequestError(
+          "Your last checkout is being confirmed. Refresh Billing shortly.",
+          409,
+        );
     }
     const session = await stripe.checkout.sessions.create(
       {
         mode: "subscription",
+        payment_method_collection: "always",
+        ...(offer
+          ? {
+              allowed_payment_method_types: ["card" as const],
+              expires_at: Math.floor(Date.now() / 1000) + 3600,
+              subscription_data: {
+                trial_period_days: promoDays,
+                trial_settings: {
+                  end_behavior: { missing_payment_method: "cancel" as const },
+                },
+                metadata: {
+                  promo_hash: offer.hash,
+                  agreement: version,
+                  consented_at: new Date().toISOString(),
+                  cadence,
+                  plan,
+                },
+              },
+              custom_text: {
+                submit: {
+                  message:
+                    "$0 today. After 90 days your card will be charged $" +
+                    amount(plan, cadence) +
+                    " per " +
+                    cadence +
+                    " plus applicable tax until canceled. Cancel in HomeAwayGear Billing before the trial ends to avoid a charge.",
+                },
+              },
+            }
+          : {}),
         ...(tax
           ? {
               automatic_tax: { enabled: true },

@@ -248,7 +248,7 @@ export default function Gear() {
       {!provider?.published && (
         <p className="notice">
           {process.env.NEXT_PUBLIC_HOST_BILLING === "enabled"
-            ? "Your draft is ready. Verify your email, then use an invitation or choose a plan."
+            ? "Your draft is ready. Verify your email, then choose your plan or apply a promo code in Billing."
             : "Draft saved. Your gear stays private until paid publishing opens."}{" "}
           <Link className="underline" href="/dashboard/billing">
             Publish your gear

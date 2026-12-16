@@ -5,7 +5,7 @@ import {
   confirmAddress,
   requestCode,
   checkPublication,
-  redeem,
+  validatePromo,
 } from "@/lib/launch";
 import { findHost, sqlDB } from "@/lib/pg";
 import { queueNow } from "@/lib/mail";
@@ -25,7 +25,7 @@ export const POST = route(async (req) => {
         "consent",
         "send",
         "confirm",
-        "redeem",
+        "promo",
         "updates",
       ]),
       updates: z.boolean().optional(),
@@ -77,13 +77,9 @@ export const POST = route(async (req) => {
     return { confirmed: true };
   }
   checkPublication(provider);
-  const result = await redeem(
+  const { plan, expires } = await validatePromo(
     uid,
-    z
-      .string()
-      .regex(/^[a-f0-9]{36}$/)
-      .parse(body.code),
+    z.string().trim().min(1).parse(body.code),
   );
-  await queueNow("published", uid);
-  return result;
+  return { plan, expires };
 });

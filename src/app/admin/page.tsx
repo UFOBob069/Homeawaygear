@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
+import toast from "react-hot-toast";
 import { useAuth } from "@/lib/hooks";
 import { auth } from "@/lib/firebase";
 import { sendEmailVerification, signOut } from "firebase/auth";
@@ -19,6 +20,7 @@ type Host = {
   slug: string;
   verified: boolean;
   trial_end: string;
+  cadence?: "month" | "year";
   published: boolean;
   paid: boolean;
   paused: boolean;
@@ -34,6 +36,8 @@ type Data = {
     code_hash: string;
     email: string;
     used_at: string;
+    started: boolean;
+    expired: boolean;
     expires: string;
     plan: Plan;
     canceled: boolean;
@@ -61,7 +65,7 @@ type Data = {
 const tabs = [
   "Suppliers",
   "Requests",
-  "Invitations",
+  "Promo codes",
   "Inventory",
   "Activity",
   "Delivery",
@@ -75,6 +79,17 @@ export default function Owner() {
     [busy, wait] = useState(false),
     [token, code] = useState(""),
     [query, search] = useState("");
+  const promoLink =
+    "https://www.homeawaygear.com/hosts?utm_source=invite&utm_medium=direct&utm_campaign=trial90#promo=" +
+    token;
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success("Copied");
+    } catch {
+      toast.error("Select and copy the text above.");
+    }
+  }
   const load = useCallback(
     async (body?: object) => {
       if (!user?.emailVerified) return;
@@ -176,7 +191,17 @@ export default function Owner() {
               ["Paid hosts", paid.length],
               [
                 "Monthly plan value",
-                "$" + paid.reduce((s, h) => s + plans[h.plan].price, 0),
+                "$" +
+                  paid
+                    .reduce(
+                      (s, h) =>
+                        s +
+                        (h.cadence === "year"
+                          ? plans[h.plan].annual / 12
+                          : plans[h.plan].price),
+                      0,
+                    )
+                    .toFixed(2),
               ],
               ["Inquiries", all.reduce((s, h) => s + h.leads, 0)],
               [
@@ -235,7 +260,9 @@ export default function Owner() {
                   <p>
                     {h.items} gear types · {h.leads} inquiries · {h.plan}{" "}
                     {h.status}
-                    {h.trial_end && " · Founding end " + date(h.trial_end)}
+                    {h.cadence &&
+                      (h.cadence === "year" ? " · Annual" : " · Monthly")}
+                    {h.trial_end && " · Trial ends " + date(h.trial_end)}
                   </p>
                   <small>
                     {[h.source, h.medium, h.campaign]
@@ -311,10 +338,11 @@ export default function Owner() {
                 </button>
               </article>
             ))}
-          {tab === "Invitations" && (
+          {tab === "Promo codes" && (
             <>
               <form
                 className="launchPanel formFields"
+                onChange={() => code("")}
                 onSubmit={(e) => {
                   e.preventDefault();
                   code("");
@@ -324,18 +352,20 @@ export default function Owner() {
                   });
                 }}
               >
-                <h2>Invite a founding host</h2>
+                <h2>Give a supplier 90 days free</h2>
                 <p>
-                  100 places total. Unused codes expire after 30 days. The 90
-                  days begin when redeemed. Copy the private link and send it to
-                  the invited address.
+                  Choose a plan for a new supplier. They can pick monthly or
+                  annual billing. Send the link or code yourself. It works once
+                  with this email and expires in 30 days. You can revoke it
+                  until checkout starts. Stripe collects a card and bills after
+                  90 days unless they cancel.
                 </p>
                 <label>
-                  Invited email
+                  Supplier email
                   <input type="email" name="email" required />
                 </label>
                 <label>
-                  Free plan
+                  Trial plan
                   <select name="plan">
                     {planIds.map((p) => (
                       <option value={p} key={p}>
@@ -345,29 +375,42 @@ export default function Owner() {
                   </select>
                 </label>
                 <button disabled={busy} className="action">
-                  Create invitation code
+                  Create private code
                 </button>
                 {token && (
                   <>
                     <label>
-                      Private invitation link
+                      Private signup link · Copy before leaving
                       <input
                         readOnly
-                        value={
-                          "https://www.homeawaygear.com/hosts?utm_source=invite&utm_medium=direct&utm_campaign=founding#invite=" +
-                          token
-                        }
+                        value={promoLink}
                         onFocus={(e) => e.currentTarget.select()}
                       />
                     </label>
                     <label>
-                      Backup code · Copy now. Only a hash is saved.
+                      Promo code · Only shown now
                       <input
                         readOnly
                         value={token}
                         onFocus={(e) => e.currentTarget.select()}
                       />
                     </label>
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        className="action"
+                        onClick={() => copy(promoLink)}
+                      >
+                        Copy signup link
+                      </button>
+                      <button
+                        type="button"
+                        className="pill"
+                        onClick={() => copy(token)}
+                      >
+                        Copy code
+                      </button>
+                    </div>
                   </>
                 )}
               </form>
@@ -379,14 +422,18 @@ export default function Owner() {
                       ? "Activated " + date(i.used_at)
                       : i.canceled
                         ? "Revoked"
-                        : "Expiry " + date(i.expires)}
+                        : i.expired
+                          ? "Expired"
+                          : (i.started
+                              ? "Checkout started · Expires "
+                              : "Expires ") + date(i.expires)}
                   </p>
-                  {!i.canceled && !i.used_at && (
+                  {!i.canceled && !i.used_at && !i.started && !i.expired && (
                     <button
                       className="pill"
                       disabled={busy}
                       onClick={() => {
-                        if (confirm("Revoke this unused invitation?")) {
+                        if (confirm("Revoke this unused code?")) {
                           code("");
                           load({ action: "revoke", id: i.code_hash });
                         }

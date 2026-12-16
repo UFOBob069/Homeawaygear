@@ -64,6 +64,12 @@ export interface Provider {
   verified?: boolean;
   paused?: boolean;
   trialEnd?: string;
+  billing?: {
+    cadence: "month" | "year";
+    trialUntil: number | null;
+    periodEnd: number;
+    cancelAtEnd: boolean;
+  };
   paid?: boolean;
   updates?: boolean;
   agreement?: string;

@@ -43,7 +43,8 @@ async function prepareCatalog(
   existingProducts?: Record<Plan, string>,
 ) {
   const products: { product: string; prices: string[] }[] = [];
-  const prices = {} as Record<Plan, string>;
+  const prices = {} as Record<Plan, string>,
+    annualPrices = {} as Record<Plan, string>;
   for (const id of planIds) {
     const plan = plans[id];
     const lookup = "homeawaygear_" + id + "_monthly_v1";
@@ -56,9 +57,17 @@ async function prepareCatalog(
         : { lookup_keys: [lookup] }),
       expand: ["data.product"],
     });
-    if (productId && (existing.data.length !== 1 || existing.has_more))
-      throw Error("Expected one active price for the approved product.");
-    let price = existing.data[0];
+    let price = existing.data.find((p) => p.recurring?.interval === "month");
+    if (
+      productId &&
+      (!price ||
+        existing.data.filter((p) => p.recurring?.interval === "month")
+          .length !== 1 ||
+        existing.has_more)
+    )
+      throw Error(
+        "Expected one active monthly price for the approved product.",
+      );
     if (!price) {
       const product = await stripe.products.create(
         {
@@ -66,8 +75,7 @@ async function prepareCatalog(
           description:
             (id === "unlimited"
               ? "Unlimited gear types"
-              : "Up to " + plan.limit + " gear types") +
-            " · Monthly directory listing",
+              : "Up to " + plan.limit + " gear types") + " · Directory listing",
           tax_code: taxCode,
           metadata: { service: "homeawaygear", plan: id },
         },
@@ -110,7 +118,38 @@ async function prepareCatalog(
         price.recurring.interval_count === 1,
     );
     prices[id] = price.id;
-    products.push({ product: product.id, prices: [price.id] });
+    const active = await stripe.prices.list({
+      product: product.id,
+      active: true,
+      limit: 100,
+    });
+    const others = active.data.filter((p) => p.id !== price.id);
+    assert(!active.has_more && others.length <= 1);
+    const annualKey = "homeawaygear_" + id + "_annual_v1";
+    const annual =
+      others[0] ??
+      (await stripe.prices.create(
+        {
+          product: product.id,
+          currency: "usd",
+          unit_amount: plan.annual * 100,
+          recurring: { interval: "year" },
+          tax_behavior: "exclusive",
+          lookup_key: annualKey,
+        },
+        { idempotencyKey: annualKey },
+      ));
+    assert(
+      annual.livemode === live &&
+        annual.active &&
+        annual.currency === "usd" &&
+        annual.tax_behavior === "exclusive" &&
+        annual.recurring?.interval === "year" &&
+        annual.recurring.interval_count === 1 &&
+        annual.unit_amount === plan.annual * 100,
+    );
+    annualPrices[id] = annual.id;
+    products.push({ product: product.id, prices: [price.id, annual.id] });
   }
   const metadata = { service: "homeawaygear", version: "1" };
   const settings = {
@@ -125,6 +164,7 @@ async function prepareCatalog(
         enabled: true,
         default_allowed_updates: ["price" as const],
         proration_behavior: "create_prorations" as const,
+        trial_update_behavior: "continue_trial" as const,
         products,
       },
     },
@@ -151,13 +191,15 @@ async function prepareCatalog(
   assert.equal(portal.livemode, live);
   assert(
     portal.features.subscription_update.enabled &&
-      portal.features.subscription_cancel.enabled,
+      portal.features.subscription_cancel.enabled &&
+      portal.features.subscription_update.trial_update_behavior ===
+        "continue_trial",
   );
-  return { prices, portal: portal.id };
+  return { prices, annualPrices, portal: portal.id };
 }
 
 export function prepareSandbox(key: string, taxCode: string) {
-  if (!/^[sr]k_test_/.test(key))
+  if (!/^(?:[sr]k|rkcs)_test_/.test(key))
     throw Error("Provide a sandbox operator credential.");
   return prepareCatalog(new Stripe(key), false, taxCode);
 }
