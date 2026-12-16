@@ -34,6 +34,11 @@ export default function Hosts() {
               <Link className="compareLink" href="/earnings">
                 Calculate your earnings <ArrowUpRight size={18} />
               </Link>
+              <div className="mt-3">
+                <Link className="compareLink" href="/p/sun-coast">
+                  See an example storefront <ArrowUpRight size={18} />
+                </Link>
+              </div>
             </div>
             <div className="hostCard" id="start">
               <h2>Start your storefront</h2>
@@ -81,6 +86,31 @@ export default function Hosts() {
             </div>
           ))}
         </section>
+        <section className="wrap founders">
+          <div>
+            <span className="eyebrow">Founding hosts · 100 places</span>
+            <h2>List free for 90 days</h2>
+            <p>
+              By invitation for new hosts. Your 90 days start when you publish.
+              No card or automatic renewal. Keep your drafts if you decide to
+              stop.
+            </p>
+            <Link className="action" href="/support?kind=founding">
+              Request an invitation
+            </Link>
+          </div>
+          <div>
+            <span className="eyebrow">Free setup help</span>
+            <h2>Already rent out gear?</h2>
+            <p>
+              Import a CSV in your dashboard or share your website and we’ll
+              help you set up your inventory.
+            </p>
+            <Link className="textLink" href="/support?kind=setup">
+              Get setup help <ArrowUpRight size={17} />
+            </Link>
+          </div>
+        </section>
         <div id="plans" className="wrap pricing">
           <h2>One monthly listing fee</h2>
           <p>
@@ -100,8 +130,8 @@ export default function Hosts() {
               <summary>Can I try it for free?</summary>
               <p>
                 Create an account and save up to five gear types privately. You
-                only pay when you choose to publish. A listing subscription
-                renews monthly, even in months without rentals.
+                only pay when you choose a paid plan to publish. A listing
+                subscription renews monthly, even in months without rentals.
               </p>
             </details>
             <details>

@@ -112,7 +112,8 @@ function Profile({
         </label>
         <div className="pair">
           <label>
-            Private inquiry email
+            Private inquiry email (changing it hides your listings until
+            verified in Billing)
             <input
               type="email"
               name="email"

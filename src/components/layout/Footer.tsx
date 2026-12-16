@@ -1,3 +1,4 @@
+import { Choices } from "@/components/Measure";
 import Link from "next/link";
 import { Logo } from "./Navbar";
 export function Footer() {
@@ -5,10 +6,15 @@ export function Footer() {
     <footer>
       <div className="wrap">
         <Logo />
-        <span>© {new Date().getFullYear()} HomeAwayGear</span>
+        <span>© {new Date().getFullYear()} Eagan Digital LLC</span>
         <Link href="/hosts">List your gear</Link>
         <Link href="/earnings">Earnings calculator</Link>
         <Link href="/login">Host login</Link>
+        <Link href="/support">Support</Link>
+        <Link href="/terms">Terms</Link>
+        <Link href="/supplier-agreement">Host agreement</Link>
+        <Link href="/privacy">Privacy</Link>
+        <Choices />
       </div>
     </footer>
   );

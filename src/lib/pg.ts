@@ -54,6 +54,12 @@ export function profile(r: Row) {
     subscriptionStatus: r.status,
     plan: r.plan,
     published: r.published,
+    verified: r.verified,
+    paused: r.paused,
+    trialEnd: r.trial_end,
+    paid: r.paid,
+    updates: r.updates,
+    agreement: r.version,
     stripeCustomerId: r.customer,
     stripeSubscriptionId: r.subscription,
     onboardingComplete: true,
@@ -70,7 +76,7 @@ export function gear(r: Row) {
 }
 export async function findHost(uid: string) {
   const db = sqlDB();
-  const [r] = await db`select * from hag.hosts where id=${uid}`;
+  const [r] = await db`select * from hag.directory where id=${uid}`;
   return r ? profile(r) : null;
 }
 export async function inventory(uid: string) {
@@ -109,7 +115,8 @@ export async function putItem(
 ) {
   const db = sqlDB();
   return db.begin(async (tx) => {
-    const [h] = await tx`select plan from hag.hosts where id=${uid} for update`;
+    await tx`select id from hag.hosts where id=${uid} for update`;
+    const [h] = await tx`select plan from hag.directory where id=${uid}`;
     if (!h) return { error: "Host not found." };
     const id = input.id || key();
     if (input.remove && input.id) {

@@ -12,6 +12,7 @@ import {
   key,
   countAction,
 } from "@/lib/pg";
+import { queueNow } from "@/lib/mail";
 import { notifyHost } from "@/lib/inquiry-email";
 import type { Provider, ProviderItem } from "@/types";
 const schema = z.object({
@@ -92,6 +93,17 @@ export const POST = route(async (req) => {
       .collection("leads")
       .doc(ref)
       .create({ ...inquiry, createdAt: FieldValue.serverTimestamp() });
-  await notifyHost(ref, host.contactEmail, inquiry);
-  return { sent: true };
+  if (usePostgres)
+    await queueNow("inquiry", host.id, ref).catch(() =>
+      console.warn("Inquiry notification deferred"),
+    );
+  else await notifyHost(ref, host.contactEmail, inquiry);
+  return {
+    sent: true,
+    first:
+      usePostgres &&
+      (
+        await sqlDB()`select id from hag.inquiries where host_id=${host.id} order by created_at,id limit 1`
+      )[0]?.id === ref,
+  };
 });

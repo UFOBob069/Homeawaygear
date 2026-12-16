@@ -35,10 +35,30 @@ export async function hostRequest(
 export async function upload(file?: File) {
   if (!file?.size) return "";
   if (
-    file.size >= 5 * 1024 * 1024 ||
+    file.size > 24 * 1024 * 1024 ||
     !["image/jpeg", "image/png", "image/webp"].includes(file.type)
   )
-    throw new Error("Choose a JPG, PNG or WebP smaller than 5 MB.");
+    throw Error("Choose a JPG, PNG or WebP up to 24 MB.");
+  if (file.size > 1500000) {
+    const photo = await createImageBitmap(file).catch(() => null);
+    if (!photo) throw Error("Re-export this photo as JPG and try again.");
+    const canvas = document.createElement("canvas");
+    const factor = Math.min(1, 1600 / Math.max(photo.width, photo.height));
+    canvas.width = Math.max(1, Math.round(factor * photo.width));
+    canvas.height = Math.max(1, Math.round(factor * photo.height));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      photo.close();
+      throw Error("Try a smaller photo.");
+    }
+    ctx.drawImage(photo, 0, 0, canvas.width, canvas.height);
+    photo.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", 0.84),
+    );
+    if (!blob) throw Error("Try a smaller photo.");
+    file = new File([blob], "photo.webp", { type: blob.type });
+  }
   if (process.env.NEXT_PUBLIC_PHOTO_STORE !== "storage") {
     const token = await auth.currentUser?.getIdToken();
     if (file.size > 4 * 1024 * 1024)

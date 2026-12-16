@@ -266,9 +266,11 @@ export default function Directory({
   rentals,
   demo,
   host,
+  preview = false,
 }: {
   rentals: Rental[];
   demo: boolean;
+  preview?: boolean;
   host?: Host;
 }) {
   const query = useSearchParams();
@@ -410,14 +412,19 @@ export default function Directory({
               <h1>{host.name}</h1>
               <div className="location">
                 <MapPin size={16} />
-                {city(host)} · {host.radius} mi service area
+                {city(host)}
+                {host.radius > 0
+                  ? " · " + host.radius + " mi service area"
+                  : ""}
               </div>
               <p>{host.about}</p>
             </div>
             <div>
               <HandoffInfo host={host} />
               {host.sample ? (
-                <p>Sample storefront</p>
+                <p>
+                  {preview ? "Private storefront preview" : "Sample storefront"}
+                </p>
               ) : (
                 <p>Choose a listing below to send a private inquiry.</p>
               )}
@@ -469,7 +476,7 @@ export default function Directory({
                     className="demo"
                     title="Illustrative rentals for previewing the directory"
                   >
-                    Sample listings
+                    {preview ? "Your draft listings" : "Sample listings"}
                   </span>
                 )}
               </div>
@@ -670,6 +677,7 @@ export default function Directory({
       )}
       {current && (
         <Listing
+          preview={preview}
           filters={filters}
           item={current}
           saved={saved.includes(current.id)}

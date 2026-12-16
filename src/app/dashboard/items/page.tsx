@@ -1,4 +1,6 @@
 "use client";
+import { Bulk } from "@/components/Bulk";
+import { track } from "@/lib/analytics";
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth, useProvider, useProviderItems } from "@/lib/hooks";
@@ -33,9 +35,11 @@ export default function Gear() {
     const form = new FormData(e.currentTarget),
       v = (name: string) => String(form.get(name) || "").trim();
     try {
-      const photos = await Promise.all(
-        (form.getAll("photos") as File[]).filter((f) => f.size).map(upload),
-      );
+      const files = (form.getAll("photos") as File[]).filter((f) => f.size);
+      if (files.length + form.getAll("keep").length > 10)
+        throw Error("Use up to ten photos.");
+      const photos: string[] = [];
+      for (const file of files) photos.push(await upload(file));
       await hostRequest("items", {
         id: item?.id,
         item: {
@@ -58,6 +62,7 @@ export default function Gear() {
           photos: [...form.getAll("keep"), ...photos],
         },
       });
+      if (!items.length) track("first_item");
       toast.success("Gear saved");
       setItem(undefined);
     } catch (e) {
@@ -161,7 +166,7 @@ export default function Gear() {
         </label>
       ))}
       <label>
-        Photos (up to 10, under 4 MB each)
+        Photos (up to 10, JPG, PNG or WebP, up to 24 MB each)
         <input
           type="file"
           name="photos"
@@ -203,11 +208,28 @@ export default function Gear() {
       </button>
     </form>
   );
-  if (first) return form;
+  if (first)
+    return (
+      <>
+        <div className="quickSetup bulkIntro">
+          <Bulk first remaining={limit} live={false} />
+          <Link className="textLink" href="/support?kind=setup">
+            Get setup help
+          </Link>
+        </div>
+        {form}
+      </>
+    );
   return (
     <>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1>Your gear</h1>
+        <Link className="textLink" href="/preview">
+          Preview storefront
+        </Link>
+        {items.length < limit && (
+          <Bulk remaining={limit - items.length} live={provider.published} />
+        )}
         {items.length < limit ? (
           <button className="action" onClick={() => begin(null)}>
             <Plus size={18} />
@@ -226,10 +248,10 @@ export default function Gear() {
       {!provider?.published && (
         <p className="notice">
           {process.env.NEXT_PUBLIC_HOST_BILLING === "enabled"
-            ? "Your draft is ready. Choose a plan to publish."
+            ? "Your draft is ready. Verify your email, then use an invitation or choose a plan."
             : "Draft saved. Your gear stays private until paid publishing opens."}{" "}
           <Link className="underline" href="/dashboard/billing">
-            View host plans
+            Publish your gear
           </Link>
           .
         </p>

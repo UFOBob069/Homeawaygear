@@ -66,11 +66,8 @@ test(
       assert.deepEqual(codes.zips, ["03201", "32801"]);
       assert.deepEqual(codes.empty, []);
       await db`insert into hag.hosts(id,slug,profile,city,region,zips,customer) values(${uid},${slug},${db.json(host)},'Orlando','FL',array['32801'],${customer})`;
-      const attempts = await Promise.allSettled([
-        lockCheckout(uid, key(), 5),
-        lockCheckout(uid, key(), 5),
-      ]);
-      assert.equal(attempts.filter((r) => r.status === "fulfilled").length, 1);
+      await assert.rejects(lockCheckout(uid, key(), 5), /Add your first/);
+      await db`insert into hag.members(id,email,verified,version,agreed_at) values(${uid},${host.contactEmail},${host.contactEmail},'2026-12-15',now())`;
       const item = {
         name: "Mountain bike",
         category: "Bikes",
@@ -80,6 +77,11 @@ test(
       const created = await Promise.all(
         Array.from({ length: 6 }, () => putItem(uid, { item })),
       );
+      const attempts = await Promise.allSettled([
+        lockCheckout(uid, key(), 5),
+        lockCheckout(uid, key(), 5),
+      ]);
+      assert.equal(attempts.filter((r) => r.status === "fulfilled").length, 1);
       assert.equal(created.filter((r) => "id" in r).length, 5);
       assert.ok(
         "error" in
@@ -138,6 +140,8 @@ test(
       assert.equal((await loadCatalog(slug)).rentals.length, 0);
     } finally {
       await db`delete from hag.hosts where id=${uid} and slug=${slug} and customer=${customer}`;
+      await db`delete from hag.mail where recipient_id=${uid}`;
+      await db`delete from hag.members where id=${uid}`;
       await db.end();
     }
   },

@@ -30,14 +30,17 @@ export const imageUrl = z.union([
       );
     }, "Use an uploaded image."),
 ]);
-export async function owner(req: Request) {
+export async function identity(req: Request) {
   const token = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
   if (!token) throw new RequestError("Sign in to continue.", 401);
   const user = await getAdminAuth()
     .verifyIdToken(token)
     .catch(() => null);
   if (!user) throw new RequestError("Please sign in again.", 401);
-  return user.uid;
+  return user;
+}
+export async function owner(req: Request) {
+  return (await identity(req)).uid;
 }
 export async function providerFor(req: Request) {
   const uid = await owner(req);

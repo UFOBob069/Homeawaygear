@@ -1,3 +1,5 @@
+import { flush } from "@/lib/mail";
+import { sqlDB } from "@/lib/pg";
 import { usePostgres } from "@/lib/pg";
 import { handleSubscription } from "@/lib/pg-billing";
 import type Stripe from "stripe";
@@ -90,6 +92,12 @@ export async function POST(req: Request) {
         event,
         risks.includes(event.type),
       );
+      const [owner] =
+        await sqlDB()`select id from hag.hosts where customer=${customer}`;
+      if (owner)
+        await flush(owner.id).catch(() =>
+          console.warn("Publication email deferred"),
+        );
       return new Response(null, { status: 200 });
     }
     const db = getAdminDb(),

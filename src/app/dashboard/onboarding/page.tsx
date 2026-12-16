@@ -1,4 +1,7 @@
 "use client";
+import { track, campaign } from "@/lib/analytics";
+import { version } from "@/lib/policies";
+import Link from "next/link";
 import { useState, useEffect } from "react";
 import { ArrowRight, MapPin, Truck, Store, ArrowLeftRight } from "lucide-react";
 import { useAuth } from "@/lib/hooks";
@@ -86,7 +89,14 @@ export default function Setup() {
     setError("");
     try {
       const hours = field("hours") || "By appointment";
-      await hostRequest("profile", {
+      if (process.env.NEXT_PUBLIC_DIRECTORY_BACKEND === "supabase")
+        await hostRequest("launch", {
+          action: "consent",
+          version,
+          updates: data.get("updates") === "on",
+          ...campaign(),
+        });
+      const saved = await hostRequest("profile", {
         businessName,
         description:
           "Contact " + businessName + " about gear rentals in " + city + ".",
@@ -108,6 +118,7 @@ export default function Setup() {
         heroImage: "",
         pricingStyle: "daily",
       });
+      if (saved.created) track("storefront_created");
       // Dashboard layout routes to gear once the saved profile arrives.
     } catch (err) {
       setError((err as Error).message);
@@ -219,6 +230,28 @@ export default function Setup() {
       <label>
         Hours
         <input name="hours" maxLength={180} defaultValue="By appointment" />
+      </label>
+      <label className="checkRow">
+        <input type="checkbox" required />
+        <span>
+          I’m 18 or older and agree to the{" "}
+          <Link target="_blank" href="/terms">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link target="_blank" href="/supplier-agreement">
+            Host Agreement
+          </Link>
+          . I’ve read the{" "}
+          <Link target="_blank" href="/privacy">
+            Privacy Policy
+          </Link>
+          .
+        </span>
+      </label>
+      <label className="checkRow">
+        <input type="checkbox" name="updates" />
+        Send me a setup reminder and monthly performance reports.
       </label>
       {error && (
         <div role="alert" className="text-red-800">

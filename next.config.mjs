@@ -19,19 +19,19 @@ const nextConfig = {
       "base-uri 'self'",
       "object-src 'none'",
       "frame-ancestors 'self'",
-      "script-src 'self' 'unsafe-inline' https://apis.google.com https://*.stripe.com" +
+      "script-src 'self' 'unsafe-inline' https://apis.google.com https://www.googletagmanager.com https://*.stripe.com" +
         (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
       "style-src 'self' 'unsafe-inline'",
       "font-src 'self' data:",
       "img-src 'self' data: blob: https:" + local,
-      "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.stripe.com https://api.zippopotam.us" +
+      "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.stripe.com https://api.zippopotam.us https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com" +
         local,
       "frame-src 'self' https://*.firebaseapp.com https://*.stripe.com https://accounts.google.com" +
         local,
     ].join("; ");
     return [
       {
-        source: "/dashboard/:path*",
+        source: "/:area(dashboard|admin|preview)/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
       {

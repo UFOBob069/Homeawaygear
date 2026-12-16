@@ -1,4 +1,7 @@
 "use client";
+import { Publish } from "@/components/Publish";
+import { track } from "@/lib/analytics";
+import { version } from "@/lib/policies";
 import { useState, useEffect } from "react";
 import { useAuth, useProvider, useProviderItems } from "@/lib/hooks";
 import { hostRequest } from "@/lib/host-client";
@@ -28,6 +31,12 @@ export default function Billing() {
           ". Confirm your plan below to start checkout.",
       );
   }, []);
+  useEffect(() => {
+    if (provider?.paid && sessionStorage.getItem("hag-checkout") === "yes") {
+      sessionStorage.removeItem("hag-checkout");
+      track("subscription_activated");
+    }
+  }, [provider?.paid]);
   if (!provider) return null;
   const enabled = process.env.NEXT_PUBLIC_HOST_BILLING === "enabled";
   const live = provider.published;
@@ -43,6 +52,10 @@ export default function Billing() {
         manage || !id ? "stripe/portal" : "stripe/create-checkout-session",
         { plan: id },
       );
+      if (id && !manage) {
+        track("begin_checkout");
+        sessionStorage.setItem("hag-checkout", "yes");
+      }
       window.location.assign(url);
     } catch (e) {
       toast.error((e as Error).message);
@@ -57,10 +70,13 @@ export default function Billing() {
           ? "Compare monthly plans."
           : live
             ? "Your storefront is live."
-            : "Subscribe to publish your storefront."}{" "}
+            : "Get ready to publish."}{" "}
         You have {items.length} gear {items.length === 1 ? "type" : "types"}.
         Quantities don’t affect pricing.
       </p>
+      {process.env.NEXT_PUBLIC_DIRECTORY_BACKEND === "supabase" && (
+        <Publish host={provider} count={items.length} />
+      )}
       {!enabled && (
         <p className="notice">
           You can save gear now. Paid publishing isn’t available yet. Your
@@ -79,16 +95,25 @@ export default function Billing() {
       )}
       <Plans
         choose={launch}
-        busy={busy || !enabled}
+        busy={
+          busy ||
+          !enabled ||
+          (!manage &&
+            (!items.length ||
+              !!provider.paused ||
+              (process.env.NEXT_PUBLIC_DIRECTORY_BACKEND === "supabase" &&
+                (!provider.verified || provider.agreement !== version))))
+        }
         count={items.length}
-        current={live ? provider.plan : null}
+        current={live && manage ? provider.plan : null}
       />
       <p>
-        Monthly in USD, plus applicable tax. Rental payments go directly to you.
-        Change plans in Stripe for immediate access with prorated charges or
-        credits on your next invoice. Cancel anytime and keep access through the
-        end of your paid month. After a downgrade, listings above the new limit
-        are saved privately, newest first.
+        Subscriptions renew monthly in USD, plus applicable tax, until canceled.
+        Rental payments go directly to you. Change plans in Stripe for immediate
+        access with prorated charges or credits on your next invoice. Cancel
+        anytime and keep access through the end of your paid month. After a
+        downgrade, listings above the new limit are saved privately, newest
+        first.
       </p>
     </>
   );

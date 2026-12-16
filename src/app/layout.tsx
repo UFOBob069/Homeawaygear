@@ -4,6 +4,7 @@ import "@fontsource-variable/manrope/index.css";
 import "leaflet/dist/leaflet.css";
 import "react-day-picker/style.css";
 import "./globals.css";
+import { Measure } from "@/components/Measure";
 import { Toaster } from "react-hot-toast";
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.homeawaygear.com"),
@@ -21,6 +22,7 @@ export default function RootLayout({
       <body className="antialiased">
         <Toaster containerStyle={{ bottom: 85 }} position="bottom-center" />
         {children}
+        <Measure />
       </body>
     </html>
   );

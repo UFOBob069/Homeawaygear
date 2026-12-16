@@ -1,5 +1,8 @@
 "use client";
-import { useState } from "react";
+import { track, campaign } from "@/lib/analytics";
+import { hostRequest } from "@/lib/host-client";
+import { version } from "@/lib/policies";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { auth, configured, emulated } from "@/lib/firebase";
@@ -29,6 +32,22 @@ export function AccountForm({
     [email, setEmail] = useState(""),
     [password, setPassword] = useState("");
   const router = useRouter();
+  const [invited, setInvited] = useState(false);
+  useEffect(() => {
+    if (!embedded) return;
+    const match = location.hash.match(/^#invite=([a-f0-9]{36})$/);
+    try {
+      if (match) {
+        sessionStorage.setItem("hag-invite", match[1]);
+        history.replaceState(
+          history.state,
+          "",
+          location.pathname + location.search,
+        );
+      }
+      setInvited(!!sessionStorage.getItem("hag-invite"));
+    } catch {}
+  }, [embedded]);
   async function submit(action: "account" | "google" | "reset") {
     setBusy(true);
     try {
@@ -45,10 +64,26 @@ export function AccountForm({
       else if (signup)
         await createUserWithEmailAndPassword(auth, email, password);
       else await signInWithEmailAndPassword(auth, email, password);
+      if (signup) {
+        try {
+          const joined = await hostRequest("launch", {
+            action: "join",
+            version,
+            ...campaign(),
+          });
+          if (joined.created) track("sign_up");
+        } catch {
+          toast("Confirm your details on the next step.");
+        }
+      }
       const plan = new URLSearchParams(location.search).get("plan");
       if (signup && isPlan(plan)) sessionStorage.setItem("host-plan", plan);
       router.replace(
-        signup && action === "account" ? "/dashboard/onboarding" : "/dashboard",
+        !signup && new URLSearchParams(location.search).get("next") === "admin"
+          ? "/admin"
+          : signup && action === "account"
+            ? "/dashboard/onboarding"
+            : "/dashboard",
       );
     } catch (e) {
       const code = (e as { code?: string }).code;
@@ -74,8 +109,12 @@ export function AccountForm({
   if (user && !busy)
     return (
       <div className="formFields">
-        <Link href="/dashboard" className="action">
-          Open dashboard <ArrowRight size={18} />
+        <Link
+          href={invited ? "/dashboard/billing" : "/dashboard"}
+          className="action"
+        >
+          {invited ? "Continue with invitation" : "Open dashboard"}{" "}
+          <ArrowRight size={18} />
         </Link>
       </div>
     );
@@ -89,6 +128,31 @@ export function AccountForm({
       {emulated && (
         <p className="notice">
           Local demo only. Use a test email and password.
+        </p>
+      )}
+      {invited && (
+        <p className="notice">
+          <b>Founding host invitation</b>
+          <br />
+          Use your invited email. After adding gear, confirm your 90 free days
+          in Billing. No automatic renewal.
+        </p>
+      )}
+      {signup && (
+        <p className="policyLine">
+          By creating an account you agree to the{" "}
+          <Link target="_blank" href="/terms">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link target="_blank" href="/supplier-agreement">
+            Host Agreement
+          </Link>{" "}
+          and acknowledge our{" "}
+          <Link target="_blank" href="/privacy">
+            Privacy Policy
+          </Link>
+          .
         </p>
       )}
       <form

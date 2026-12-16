@@ -60,7 +60,13 @@ export interface Provider {
   contactEmail: string;
   contactPhone?: string;
   pricingStyle: string; // e.g. "daily", "weekly", "custom quote"
-  published: boolean; // true only when subscription active
+  published: boolean;
+  verified?: boolean;
+  paused?: boolean;
+  trialEnd?: string;
+  paid?: boolean;
+  updates?: boolean;
+  agreement?: string;
   subscriptionStatus: SubscriptionStatus | null;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;

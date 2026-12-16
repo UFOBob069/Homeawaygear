@@ -90,7 +90,7 @@ export async function loadCatalog(slug?: string, destination = "") {
             : db`and strpos(lower(h.city||' '||h.region),lower(${destination}))>0`;
     const rows =
       await db`select h.id,h.slug,h.profile - 'contactEmail' - 'contactPhone' as profile,h.published,h.status,h.plan,h.created_at,h.updated_at,
- i.id as item_id,i.item,i.created_at as listed_at from hag.hosts h
+ i.id as item_id,i.item,i.created_at as listed_at from hag.directory h
  left join lateral (select * from hag.items g where g.host_id=h.id order by created_at,id limit case h.plan when 'starter' then 5 when 'plus' then 15 else null end) i on true
  where h.published ${place} ${slug ? db`and h.slug=${slug}` : db``} order by i.created_at,i.id`;
     const loaded = new Map<string, Host>();

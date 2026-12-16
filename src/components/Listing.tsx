@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { track } from "@/lib/analytics";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -130,8 +131,9 @@ export function HandoffInfo({ host: h }: { host: Host }) {
 export function Listing({
   filters,
   close,
+  preview = false,
   ...props
-}: Props & { filters: Filters; close: () => void }) {
+}: Props & { filters: Filters; close: () => void; preview?: boolean }) {
   const { item } = props,
     h = item.host;
   const [idx, setIdx] = useState(0),
@@ -139,6 +141,9 @@ export function Listing({
     [sent, setSent] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  useEffect(() => {
+    if (!h.sample) track("listing_view", h.slug);
+  }, [h.slug, h.sample, item.id]);
   const period = dates(filters);
   const [message, setMessage] = useState(
     "Hi! Is your " +
@@ -171,6 +176,8 @@ export function Listing({
             ? "Please wait before sending more inquiries."
             : "Couldn’t send. Please try again.",
         );
+      track("generate_lead");
+      if ((await res.json()).first) track("first_inquiry");
       setSent(true);
     } catch (e) {
       setError((e as Error).message);
@@ -205,6 +212,18 @@ export function Listing({
               ) : (
                 <form onSubmit={send}>
                   <h3>Send an inquiry</h3>
+                  <p className="fine">
+                    We share your name, email and request with the host. By
+                    sending, you agree to our{" "}
+                    <Link className="underline" href="/terms" target="_blank">
+                      terms
+                    </Link>{" "}
+                    and acknowledge our{" "}
+                    <Link className="underline" href="/privacy" target="_blank">
+                      privacy policy
+                    </Link>
+                    .
+                  </p>
                   <input
                     hidden
                     tabIndex={-1}
@@ -268,7 +287,11 @@ export function Listing({
           </div>
           <div className="pad">
             <small>
-              {h.sample ? "Sample listing · " : ""}
+              {preview
+                ? "Private preview · "
+                : h.sample
+                  ? "Sample listing · "
+                  : ""}
               {item.category}
             </small>
             <h2>{item.name}</h2>
@@ -295,24 +318,45 @@ export function Listing({
                 ))}
               </dl>
             )}
-            <Link className="hostName" href={"/p/" + h.slug}>
-              {h.logo ? <img alt="" src={h.logo} /> : <Store size={20} />}{" "}
-              {h.name} <ArrowRight size={16} />
-            </Link>
+            {preview ? (
+              <button type="button" className="hostName" onClick={close}>
+                <Store size={20} />
+                {h.name}
+              </button>
+            ) : (
+              <Link className="hostName" href={"/p/" + h.slug}>
+                {h.logo ? <img alt="" src={h.logo} /> : <Store size={20} />}{" "}
+                {h.name} <ArrowRight size={16} />
+              </Link>
+            )}
             <HandoffInfo host={h} />
             {item.blockedFrom && (
               <p>
                 Unavailable {item.blockedFrom} – {item.blockedTo}
               </p>
             )}
-            <button className="action" onClick={() => setContact(true)}>
+            <button
+              className="action"
+              disabled={preview}
+              onClick={() => setContact(true)}
+            >
               <Mail size={18} />
-              Contact host
+              {preview ? "Contact disabled in preview" : "Contact host"}
             </button>
             <p className="fine">
               Confirm availability{period ? " for " + period : ""} and pay the
               host directly. HomeAwayGear doesn’t process rentals.
             </p>
+            {!h.sample && (
+              <Link
+                className="textLink"
+                href={
+                  "/support?kind=report&listing=" + encodeURIComponent(item.id)
+                }
+              >
+                Report this listing
+              </Link>
+            )}
           </div>
         </div>
       )}

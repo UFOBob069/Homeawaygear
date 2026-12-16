@@ -30,6 +30,18 @@ export default function DashboardOverview() {
           </Link>
         </div>
       </section>
+      {!provider.published && items.length > 0 && (
+        <p className="notice">
+          Your listings are private.{" "}
+          <Link href="/preview" className="textLink">
+            Preview
+          </Link>{" "}
+          ·{" "}
+          <Link className="textLink" href="/dashboard/billing">
+            Check publishing steps
+          </Link>
+        </p>
+      )}
       <section className="hostStats">
         <Link href="/dashboard/items">
           <Package />

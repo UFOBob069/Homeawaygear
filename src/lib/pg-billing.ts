@@ -6,22 +6,32 @@ export async function lockCheckout(
   uid: string,
   attempt: string,
   limit: number,
+  hadOffer = false,
 ) {
-  const db = sqlDB();
-  if (Number.isFinite(limit)) {
+  return sqlDB().begin(async (db) => {
+    await db`select id from hag.hosts where id=${uid} for update`;
+    const [member] =
+      await db`select trial_end from hag.members where id=${uid}`;
+    if (member?.trial_end && !hadOffer)
+      throw new RequestError(
+        "Your founding offer was activated. Refresh Billing to continue.",
+        409,
+      );
     const [row] =
       await db`select count(*)::int as n from hag.items where host_id=${uid}`;
+    if (!row.n)
+      throw new RequestError("Add your first gear listing before paying.", 409);
     if (row.n > limit)
       throw new RequestError("Choose a plan that fits your inventory.", 409);
-  }
-  const [r] =
-    await db`insert into hag.checkout(host_id,attempt,expires) values(${uid},${attempt},${Date.now() + 120000}) on conflict(host_id) do update set attempt=excluded.attempt,expires=excluded.expires where checkout.expires<=${Date.now()} returning session_id`;
-  if (!r)
-    throw new RequestError(
-      "Checkout is already opening. Try again shortly.",
-      409,
-    );
-  return r.session_id as string | undefined;
+    const [r] =
+      await db`insert into hag.checkout(host_id,attempt,expires) values(${uid},${attempt},${Date.now() + 120000}) on conflict(host_id) do update set attempt=excluded.attempt,expires=excluded.expires where checkout.expires<=${Date.now()} returning session_id`;
+    if (!r)
+      throw new RequestError(
+        "Checkout is already opening. Try again shortly.",
+        409,
+      );
+    return r.session_id as string | undefined;
+  });
 }
 export async function handleSubscription(
   sub: Stripe.Subscription,
@@ -53,7 +63,10 @@ export async function handleSubscription(
  (${sub.id},${host.id},${customer},${sub.status},${plan},${event.created},${sub.created},${sub.items.data[0].current_period_end})
  on conflict(id) do update set status=excluded.status,plan=excluded.plan,event_time=excluded.event_time,period_end=excluded.period_end
  where subscriptions.host_id=excluded.host_id and subscriptions.event_time<=excluded.event_time returning id`;
-    if (saved.length)
+    if (saved.length) {
       await tx`update hag.hosts set subscription=${sub.id},status=${sub.status},plan=${plan},published=${published},updated_at=now() where id=${host.id}`;
+      if (published)
+        await tx`insert into hag.mail(id,kind,recipient_id)values(${"published-" + host.id},'published',${host.id}) on conflict do nothing`;
+    }
   });
 }

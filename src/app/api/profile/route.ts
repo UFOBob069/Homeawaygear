@@ -1,4 +1,7 @@
 import { usePostgres, sqlDB, key, zipArray } from "@/lib/pg";
+import { version } from "@/lib/policies";
+import { queueNow } from "@/lib/mail";
+import { RequestError } from "@/lib/api";
 import { z } from "zod";
 import { FieldValue } from "firebase-admin/firestore";
 import { imageUrl, owner, route } from "@/lib/api";
@@ -57,8 +60,16 @@ export const POST = route(async (req) => {
       a = input.serviceArea;
     const slug =
       (slugify(input.businessName) || "host") + "-" + key().slice(-8);
+    const [m] =
+      await db`select version,verified from hag.members where id=${uid}`;
+    if (!m || m.version !== version)
+      throw new RequestError("Please accept the host terms first.");
     const [r] =
       await db`insert into hag.hosts(id,slug,profile,city,region,zips) values(${uid},${slug},${db.json(input)},${a.city},${a.state},${zipArray(a.zipCodes)}) on conflict(id) do update set profile=excluded.profile,city=excluded.city,region=excluded.region,zips=excluded.zips,updated_at=now() returning slug`;
+    if (r.slug === slug && m.verified === input.contactEmail.toLowerCase())
+      await queueNow("welcome", uid).catch(() =>
+        console.warn("Welcome deferred"),
+      );
     return { created: r.slug === slug };
   }
   const db = getAdminDb(),

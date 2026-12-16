@@ -10,6 +10,7 @@ import { isPlan, limitFor } from "@/lib/plans";
 import { sqlDB, usePostgres } from "@/lib/pg";
 import { lockCheckout } from "@/lib/pg-billing";
 import { randomUUID } from "node:crypto";
+import { checkPublication } from "@/lib/launch";
 import { checkoutReady } from "@/lib/billing-config.mjs";
 
 export const POST = route(async (req) => {
@@ -21,6 +22,7 @@ export const POST = route(async (req) => {
       "Paid publishing isn’t available yet. No payment was taken.",
       503,
     );
+  if (usePostgres) checkPublication(provider);
   const stripe = getStripe(),
     db = usePostgres ? null : getAdminDb(),
     base = billingUrl();
@@ -44,7 +46,7 @@ export const POST = route(async (req) => {
   const attempt = randomUUID();
   const previous =
     !db || !lock
-      ? await lockCheckout(provider.id, attempt, limit)
+      ? await lockCheckout(provider.id, attempt, limit, !!provider.trialEnd)
       : await db.runTransaction(async (tx) => {
           const doc = await tx.get(lock);
           if (doc.get("until") > Date.now())
