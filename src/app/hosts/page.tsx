@@ -125,10 +125,11 @@ export default function Hosts() {
             <details>
               <summary>Can I change plans or cancel?</summary>
               <p>
-                Manage your subscription in Billing. If you move to a smaller
-                plan, your oldest listings stay visible up to the new limit. The
-                rest stay saved in your dashboard. At the end of a canceled
-                subscription your storefront goes offline.
+                Change plans anytime in Billing. Changes take effect right away.
+                Your next invoice reflects the time you spent on each plan. If
+                you downgrade, your oldest listings stay visible up to the new
+                limit. The rest stay saved privately. If you cancel, your
+                storefront stays online through the end of your paid month.
               </p>
             </details>
           </div>

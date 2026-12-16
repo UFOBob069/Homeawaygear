@@ -1,3 +1,5 @@
+import { checkoutReady } from "./src/lib/billing-config.mjs";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   devIndicators: false,
@@ -5,15 +7,7 @@ const nextConfig = {
     NEXT_PUBLIC_DIRECTORY_BACKEND: process.env.HAG_DATABASE_URL
       ? "supabase"
       : "firebase",
-    NEXT_PUBLIC_HOST_BILLING: [
-      "STRIPE_SECRET_KEY",
-      "STRIPE_WEBHOOK_SECRET",
-      "STRIPE_PRICE_STARTER",
-      "STRIPE_PRICE_PLUS",
-      "STRIPE_PRICE_UNLIMITED",
-    ].every((key) => !!process.env[key])
-      ? "enabled"
-      : "pending",
+    NEXT_PUBLIC_HOST_BILLING: checkoutReady() ? "enabled" : "pending",
   },
   async headers() {
     const local =

@@ -1,5 +1,6 @@
 import { sqlDB, usePostgres } from "@/lib/pg";
 import { getAdminDb, hasDatabase } from "@/lib/firebase-admin";
+import { checkoutReady } from "@/lib/billing-config.mjs";
 export async function GET() {
   let directory = "unconfigured";
   if (usePostgres) {
@@ -21,18 +22,11 @@ export async function GET() {
       directory = "unavailable";
     }
   }
-  const billing = !!(
-    process.env.STRIPE_SECRET_KEY &&
-    process.env.STRIPE_PRICE_STARTER &&
-    process.env.STRIPE_PRICE_PLUS &&
-    process.env.STRIPE_PRICE_UNLIMITED &&
-    process.env.STRIPE_WEBHOOK_SECRET
-  );
   return Response.json(
     {
       directory,
       backend: usePostgres ? "supabase" : "firebase",
-      billing: billing ? "configured" : "pending",
+      billing: checkoutReady() ? "configured" : "pending",
       inquiryEmail:
         process.env.RESEND_API_KEY && process.env.INQUIRY_FROM
           ? "configured"

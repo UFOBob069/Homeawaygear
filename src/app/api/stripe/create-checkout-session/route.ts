@@ -10,11 +10,17 @@ import { isPlan, limitFor } from "@/lib/plans";
 import { sqlDB, usePostgres } from "@/lib/pg";
 import { lockCheckout } from "@/lib/pg-billing";
 import { randomUUID } from "node:crypto";
+import { checkoutReady } from "@/lib/billing-config.mjs";
 
 export const POST = route(async (req) => {
   const { provider } = await providerFor(req);
   const { plan } = await req.json();
   if (!isPlan(plan)) throw new RequestError("Choose a valid plan.");
+  if (!checkoutReady())
+    throw new RequestError(
+      "Paid publishing isn’t available yet. No payment was taken.",
+      503,
+    );
   const stripe = getStripe(),
     db = usePostgres ? null : getAdminDb(),
     base = billingUrl();

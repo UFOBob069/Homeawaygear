@@ -43,6 +43,8 @@ export async function checkedPrice(plan: Plan) {
   const price = await getStripe().prices.retrieve(id);
   if (!price.active || !validPrice(plan, price))
     throw new RequestError("The billing price does not match this plan.", 503);
+  if (price.livemode && price.tax_behavior !== "exclusive")
+    throw new RequestError("Check the tax settings for this price.", 503);
   return id;
 }
 export function integrationId() {

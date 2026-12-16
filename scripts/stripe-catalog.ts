@@ -126,7 +126,7 @@ async function prepareCatalog(stripe: Stripe, live: boolean, taxCode: string) {
 }
 
 export function prepareSandbox(key: string, taxCode: string) {
-  if (!key.includes("_test_"))
+  if (!/^[sr]k_test_/.test(key))
     throw Error("Provide a sandbox operator credential.");
   return prepareCatalog(new Stripe(key), false, taxCode);
 }
@@ -141,7 +141,7 @@ export async function prepareLiveBilling(
   if (!/^[sr]k_live_/.test(key))
     throw Error("A live operator credential is required.");
   const stripe = new Stripe(key);
-  const account = await stripe.accounts.retrieve();
+  const account = await stripe.accounts.retrieveCurrent();
   assert(
     account.id === accountId &&
       account.charges_enabled &&
