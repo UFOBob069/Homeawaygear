@@ -13,7 +13,13 @@ import { POST as launch } from "../src/app/api/launch/route";
 import { version } from "../src/lib/policies";
 import { key, sqlDB } from "../src/lib/pg";
 import { getAdminAuth } from "../src/lib/firebase-admin";
-import { invitationCopy, stage, type Prospect } from "../src/lib/recruitment";
+import {
+  invitationCopy,
+  invitationPayload,
+  makeInvitation,
+  stage,
+  type Prospect,
+} from "../src/lib/recruitment";
 import { seasonLabel, publicWebsite, inSeason } from "../src/lib/shop";
 import { itemSchema } from "../src/lib/item-schema";
 import { samples } from "../src/lib/samples";
@@ -75,6 +81,45 @@ const url = process.env.HAG_DATABASE_URL,
     ["127.0.0.1", "localhost"].includes(new URL(url).hostname) &&
     process.env.HAG_TEST_DB === "true" &&
     process.env.FIREBASE_ADMIN_PROJECT_ID?.startsWith("demo-");
+test("the owner sample uses the invitation sender with an inert link, escaped copy and no redemption", () => {
+  const details = {
+    ...invitationCopy({
+      contact: "Sarah",
+      business: "Seaside Rentals",
+      city: "Miami",
+    }),
+    email: "owner@example.com",
+    plan: "plus" as const,
+    address: "Test office",
+    sample: true as const,
+  };
+  const mail = makeInvitation(details),
+    payload = invitationPayload(mail);
+  assert.deepEqual(payload.to, [details.email]);
+  assert.equal(payload.subject, "[Test] An invitation for Seaside Rentals");
+  assert.match(payload.text, /Hi Sarah,\n\nI’m David/);
+  assert.ok(
+    payload.text.includes("visiting Miami") &&
+      payload.text.includes("90 days") &&
+      payload.html.includes("$100/year"),
+  );
+  assert.equal(mail.url, "https://www.homeawaygear.com/p/sun-coast");
+  assert.ok(
+    !payload.headers &&
+      !payload.html.includes("#promo") &&
+      !payload.text.includes("HAG-"),
+  );
+  const escaped = makeInvitation({
+    ...details,
+    intro: "Hi <img src=x> & friends!",
+    address: "<script>",
+  });
+  assert.ok(
+    !escaped.html.includes("<img") &&
+      !escaped.html.includes("<script>") &&
+      escaped.html.includes("&amp; friends!"),
+  );
+});
 test(
   "recruitment requires consent and preview, sends once, matches signups, honors opt-outs",
   { skip: !local },
@@ -92,6 +137,10 @@ test(
     t.mock.method(getAdminAuth(), "verifyIdToken", async () => identity);
     const messages: {
       text: string;
+      html: string;
+      from: string;
+      subject: string;
+      reply_to: string;
       to: string[];
       headers: Record<string, string>;
     }[] = [];
@@ -205,6 +254,17 @@ test(
         "<" + mail.unsubscribe + ">",
       );
       assert.equal(messages[0].text, mail.text);
+      assert.equal(
+        messages[0].from,
+        "David Eagan at HomeAwayGear <david@notify.homeawaygear.com>",
+      );
+      assert.equal(messages[0].reply_to, "david@homeawaygear.com");
+      assert.equal(messages[0].subject, "An invitation for Seaside Rentals");
+      assert.ok(messages[0].html.includes(mail.url.replaceAll("&", "&amp;")));
+      assert.ok(
+        messages[0].html.includes(mail.unsubscribe) &&
+          messages[0].html.includes("Hi Max, welcome!"),
+      );
       assert.equal(stage(await current()), "Sent");
       identity.email = email;
       assert.equal((await manage(req(write))).status, 403);

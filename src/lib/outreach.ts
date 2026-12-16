@@ -2,7 +2,11 @@ import { createHmac, randomBytes } from "node:crypto";
 import { RequestError } from "./api";
 import { digest, insertInvite } from "./launch";
 import { sqlDB } from "./pg";
-import { makeInvitation, type MailPreview } from "./recruitment";
+import {
+  invitationPayload,
+  makeInvitation,
+  type MailPreview,
+} from "./recruitment";
 import type { Plan } from "./plans";
 import type { TransactionSql } from "postgres";
 
@@ -10,8 +14,7 @@ const mailerReady = () =>
   !!(
     process.env.HAG_INVITE_SECRET &&
     process.env.HAG_RECRUITING_ADDRESS &&
-    process.env.RESEND_API_KEY &&
-    process.env.INQUIRY_FROM
+    process.env.RESEND_API_KEY
   );
 function promo(id: string) {
   const secret = process.env.HAG_INVITE_SECRET;
@@ -83,15 +86,10 @@ async function message(tx: TransactionSql, id: string): Promise<MailPreview> {
     optout: row.optout,
     address: process.env.HAG_RECRUITING_ADDRESS!,
   });
-  const from =
-    "David at HomeAwayGear <" +
-    process.env.INQUIRY_FROM!.replace(/^.*<([^>]+)>$/, "$1") +
-    ">";
   return {
     ...mail,
     id,
-    from,
-    fingerprint: digest(JSON.stringify([from, mail])),
+    fingerprint: digest(JSON.stringify(invitationPayload(mail))),
   };
 }
 export async function draft(
@@ -161,17 +159,7 @@ export async function dispatch(
         "Content-Type": "application/json",
         "Idempotency-Key": "recruit-" + id,
       },
-      body: JSON.stringify({
-        from: mail.from,
-        to: [mail.to],
-        reply_to: mail.reply,
-        subject: mail.subject,
-        text: mail.text,
-        headers: {
-          "List-Unsubscribe": "<" + mail.unsubscribe + ">",
-          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-        },
-      }),
+      body: JSON.stringify(invitationPayload(mail)),
     });
     if (response.ok) {
       const result = await response.json();

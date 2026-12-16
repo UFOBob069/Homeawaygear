@@ -1,4 +1,6 @@
 import { amount, plans, type Plan } from "./plans";
+export const invitationSender =
+  "David Eagan at HomeAwayGear <david@notify.homeawaygear.com>";
 export const replyAddress = "david@homeawaygear.com";
 export const requestLink = "https://www.homeawaygear.com/invite";
 export const contactHeader = "business,email,contact,city";
@@ -49,63 +51,128 @@ export function invitationCopy(
   p: Pick<Prospect, "business" | "city" | "contact">,
 ) {
   return {
-    subject: "90 days free on HomeAwayGear for " + p.business,
+    subject: "An invitation for " + p.business,
     intro:
       "Hi " +
       (p.contact || "there") +
-      ",\n\nI'd love to feature " +
-      p.business +
-      " on HomeAwayGear. Travelers" +
+      ",\n\nI’m David, the founder of HomeAwayGear. We help travelers" +
       (p.city ? " visiting " + p.city : "") +
-      " can find your gear, see your rates and contact you directly. You keep 100% of your rental income.\n\nSend me your website if you'd like help adding your first listings.",
+      " find local rental businesses like yours.\n\nI’d love to feature " +
+      p.business +
+      " on our site. You set your prices, handle bookings directly and keep 100% of your rental income.",
   };
 }
-export function makeInvitation(data: {
+
+const escapeHTML = (s: string) =>
+  s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+const paragraph = (s: string) =>
+  '<p style="margin:0 0 16px">' +
+  escapeHTML(s).replace(/\r?\n/g, "<br>") +
+  "</p>";
+const link = (url: string, label: string) =>
+  '<a style="color:#006b63;text-decoration:underline" href="' +
+  escapeHTML(url) +
+  '">' +
+  escapeHTML(label) +
+  "</a>";
+
+type Letter = {
   subject: string;
   intro: string;
   email: string;
   plan: Plan;
-  code: string;
-  id: string;
   address: string;
-  optout: string;
-  expires: string;
-}) {
-  const { subject, intro, email, plan, code, id, address, optout, expires } =
-    data;
-  const url =
-    "https://www.homeawaygear.com/hosts?utm_source=invite&utm_medium=email&utm_campaign=trial90#promo=" +
-    code +
-    "&ref=" +
-    id;
-  const unsubscribe = "https://www.homeawaygear.com/api/unsubscribe/" + optout;
+};
+type Invitation = Letter &
+  (
+    | {
+        sample?: false;
+        code: string;
+        id: string;
+        optout: string;
+        expires: string;
+      }
+    | { sample: true }
+  );
+export function makeInvitation(data: Invitation) {
+  const { subject, intro, email, plan, address } = data;
+  const code = data.sample ? "SAMPLE-ONLY" : data.code;
+  const url = data.sample
+    ? "https://www.homeawaygear.com/p/sun-coast"
+    : "https://www.homeawaygear.com/hosts?utm_source=invite&utm_medium=email&utm_campaign=trial90#promo=" +
+      code +
+      "&ref=" +
+      data.id;
+  const unsubscribe = data.sample
+    ? ""
+    : "https://www.homeawaygear.com/api/unsubscribe/" + data.optout;
+  const offer =
+    "I’ve included a personal invitation to try our " +
+    plans[plan].title +
+    " plan free for 90 days.";
+  const action = data.sample
+    ? "View an example storefront"
+    : "Set up your HomeAwayGear storefront";
+  const instructions = data.sample
+    ? "This is a test invitation. The link opens a sample shop and code " +
+      code +
+      " won’t start a trial."
+    : "Use " +
+      email +
+      " for your account and inquiries. Your link adds code " +
+      code +
+      " in Billing. Start checkout before " +
+      new Date(data.expires).toUTCString() +
+      ".";
+  const signature =
+    "If you’d like help getting set up, just reply to this email.\n\nDavid Eagan\nHomeAwayGear\n" +
+    replyAddress;
+  const terms =
+    "Card required. Pay $0 today. After 90 days, your plan automatically renews at $" +
+    amount(plan, "month") +
+    "/month or $" +
+    amount(plan, "year") +
+    "/year, plus applicable tax, depending on the option you choose. Cancel in Billing before the trial ends to avoid a charge.";
+  const footer =
+    "Promotional invitation from HomeAwayGear · Eagan Digital LLC\n" + address;
+  const optout = "Unsubscribe from supplier invitations";
   const text = [
     intro,
-    "Your first 90 days of " +
-      plans[plan].title +
-      " are free. Sign up with " +
-      email +
-      " and use that address for inquiries. This private link applies your code in Billing.",
-    url,
-    "Your code is " +
-      code +
-      ". Start checkout before " +
-      new Date(expires).toUTCString() +
-      ".",
-    "Card required. Pay $0 today. After 90 days your plan automatically renews at $" +
-      amount(plan, "month") +
-      "/month or $" +
-      amount(plan, "year") +
-      "/year, plus applicable tax, based on your choice at checkout. Cancel in Billing before the trial ends to avoid a charge.",
-    "David\nHomeAwayGear\n" + replyAddress,
-    "Promotional invitation from HomeAwayGear · Eagan Digital LLC\n" +
-      address +
-      "\nYou requested a supplier invitation. Unsubscribe from recruitment emails at " +
-      unsubscribe,
+    offer,
+    action + "\n" + url,
+    instructions,
+    signature,
+    terms,
+    footer + (unsubscribe ? "\n" + optout + "\n" + unsubscribe : ""),
   ].join("\n\n");
+  // Keep the note readable without remote images. Only our own URLs become links.
+  const html =
+    '<div style="font:16px/1.55 Arial,sans-serif;color:#20343e;max-width:580px;overflow-wrap:anywhere">' +
+    intro
+      .split(/\r?\n\r?\n/)
+      .map(paragraph)
+      .join("") +
+    paragraph(offer) +
+    '<p style="margin:0 0 14px">' +
+    link(url, action) +
+    "</p>" +
+    paragraph(instructions) +
+    paragraph(signature) +
+    '<div style="border-top:1px solid #dce4e6;padding-top:14px;font-size:13px;color:#536570">' +
+    paragraph(terms) +
+    paragraph(footer) +
+    (unsubscribe ? link(unsubscribe, optout) : "") +
+    "</div></div>";
   return {
-    subject,
+    from: invitationSender,
+    subject: data.sample ? "[Test] " + subject : subject,
     text,
+    html,
     unsubscribe,
     url,
     code,
@@ -113,11 +180,31 @@ export function makeInvitation(data: {
     reply: replyAddress,
   };
 }
+
 export type MailPreview = ReturnType<typeof makeInvitation> & {
   id: string;
   fingerprint: string;
-  from: string;
 };
+
+export function invitationPayload(mail: ReturnType<typeof makeInvitation>) {
+  return {
+    from: mail.from,
+    to: [mail.to],
+    reply_to: mail.reply,
+    subject: mail.subject,
+    text: mail.text,
+    html: mail.html,
+    ...(mail.unsubscribe
+      ? {
+          headers: {
+            "List-Unsubscribe": "<" + mail.unsubscribe + ">",
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
+        }
+      : {}),
+  };
+}
+
 export function signupReferral() {
   try {
     const ref = sessionStorage.getItem("hag-ref"),

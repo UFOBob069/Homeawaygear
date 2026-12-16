@@ -50,8 +50,7 @@ export async function GET() {
     usePostgres &&
     process.env.HAG_INVITE_SECRET &&
     process.env.HAG_RECRUITING_ADDRESS &&
-    process.env.RESEND_API_KEY &&
-    process.env.INQUIRY_FROM
+    process.env.RESEND_API_KEY
   ) {
     try {
       const [r] =
