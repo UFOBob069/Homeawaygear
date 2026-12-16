@@ -7,6 +7,7 @@ export default function Privacy() {
   return (
     <Policy
       title="Privacy Policy"
+      effective="December 16, 2026"
       intro="Eagan Digital LLC operates HomeAwayGear and handles the information described here. You can browse the directory without creating an account."
       sections={[
         [
@@ -15,8 +16,12 @@ export default function Privacy() {
           "If you contact a host, we collect your name, email address, selected gear, trip dates, location and message. Support forms also collect what you choose to share, such as a website or reported listing. Avoid adding sensitive information, payment details or personal information about children.",
         ],
         [
+          "Supplier invitations",
+          "We store supplier contact details, consent records, outreach notes and follow-up dates. We use an invitation identifier and promo code to match signups, trial starts and subscriptions to invitations. You can unsubscribe using the link in the email or by contacting us. We keep a record of opt-outs to prevent future recruitment emails.",
+        ],
+        [
           "What others see",
-          "Public storefronts may show your selected name, map pin, service area, hours, photos and listing details. Use an approximate public location and leave private information out of public text and images. Images can be viewed by anyone with the file link. Public pages may appear in search engines.",
+          "Public storefronts may show your selected name, map pin, service area, hours, website, photos and listing details. Use an approximate public location and leave private information out of public text and images. Images can be viewed by anyone with the file link. Public pages may appear in search engines.",
           "The directory keeps your inquiry address out of the public contact form. We store inquiries in the host inbox and forward them by email. The host sees the traveler’s details. Replying directly reveals the host’s email to the traveler. Hosts handle their own use of rental information.",
         ],
         [

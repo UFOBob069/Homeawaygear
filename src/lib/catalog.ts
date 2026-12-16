@@ -1,3 +1,4 @@
+import { publicWebsite } from "./shop";
 import { sqlDB, usePostgres, profile, gear } from "./pg";
 import { getAdminDb, hasDatabase } from "./firebase-admin";
 import { active, limitFor } from "./plans";
@@ -24,6 +25,7 @@ export function publicHost(p: Provider): Host {
     zipCodes: (area.zipCodes || []).map(redact),
     coordinates: p.coordinates,
     radius: area.radiusMiles,
+    website: publicWebsite(p.website),
     logo: p.logo,
     cover: p.heroImage,
     about: redact(p.description),
@@ -55,6 +57,8 @@ export function publicItems(provider: Provider, items: ProviderItem[]) {
       price: i.dailyPrice ?? null,
       category: categorize(i.category, i.name),
       quantity: i.quantity ?? 1,
+      soldOut: !!i.soldOut,
+      season: i.season || [],
       specs: i.specs || {},
       tags: (i.bundleTags || []).map(redact),
       blockedFrom: i.blockedFrom,

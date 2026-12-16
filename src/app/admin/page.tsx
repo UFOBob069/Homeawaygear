@@ -7,6 +7,8 @@ import { sendEmailVerification, signOut } from "firebase/auth";
 import { plans, planIds, type Plan } from "@/lib/plans";
 import { Logo } from "@/components/layout/Navbar";
 import Link from "next/link";
+import Recruitment from "@/components/Recruitment";
+import "./recruitment.css";
 type Host = {
   id: string;
   name: string;
@@ -64,6 +66,7 @@ type Data = {
 };
 const tabs = [
   "Suppliers",
+  "Recruitment",
   "Requests",
   "Promo codes",
   "Inventory",
@@ -123,6 +126,13 @@ export default function Owner() {
     [user],
   );
   useEffect(() => {
+    const sync = () =>
+      to(location.hash === "#recruitment" ? "Recruitment" : tabs[0]);
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  useEffect(() => {
     set(undefined);
     code("");
     void load();
@@ -159,7 +169,14 @@ export default function Owner() {
       {loading ? (
         <p>Loading…</p>
       ) : !user ? (
-        <Link className="action" href="/login?next=admin">
+        <Link
+          className="action"
+          href={
+            tab === "Recruitment"
+              ? "/login?next=admin#recruitment"
+              : "/login?next=admin"
+          }
+        >
           Sign in to manage suppliers
         </Link>
       ) : !user.emailVerified ? (
@@ -184,51 +201,67 @@ export default function Owner() {
       )}
       {data && (
         <>
-          <section className="ownerGrid">
-            {[
-              ["Accounts", all.length],
-              ["Published", all.filter((h) => h.published).length],
-              ["Paid hosts", paid.length],
-              [
-                "Monthly plan value",
-                "$" +
-                  paid
-                    .reduce(
-                      (s, h) =>
-                        s +
-                        (h.cadence === "year"
-                          ? plans[h.plan].annual / 12
-                          : plans[h.plan].price),
-                      0,
-                    )
-                    .toFixed(2),
-              ],
-              ["Inquiries", all.reduce((s, h) => s + h.leads, 0)],
-              [
-                "Open requests",
-                data.requests.filter((r) => !r.resolved).length,
-              ],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <span>{k}</span>
-                <strong>{v}</strong>
-              </div>
-            ))}
-          </section>
+          {tab !== "Recruitment" && (
+            <section className="ownerGrid">
+              {[
+                ["Accounts", all.length],
+                ["Published", all.filter((h) => h.published).length],
+                ["Paid hosts", paid.length],
+                [
+                  "Monthly plan value",
+                  "$" +
+                    paid
+                      .reduce(
+                        (s, h) =>
+                          s +
+                          (h.cadence === "year"
+                            ? plans[h.plan].annual / 12
+                            : plans[h.plan].price),
+                        0,
+                      )
+                      .toFixed(2),
+                ],
+                ["Inquiries", all.reduce((s, h) => s + h.leads, 0)],
+                [
+                  "Open requests",
+                  data.requests.filter((r) => !r.resolved).length,
+                ],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <span>{k}</span>
+                  <strong>{v}</strong>
+                </div>
+              ))}
+            </section>
+          )}
           <nav>
             {tabs.map((label) => (
               <button
                 key={label}
                 aria-pressed={tab === label}
-                onClick={() => to(label)}
+                onClick={() => {
+                  to(label);
+                  history.replaceState(
+                    history.state,
+                    "",
+                    label === "Recruitment" ? "/admin#recruitment" : "/admin",
+                  );
+                }}
               >
                 {label}
               </button>
             ))}
-            <button disabled={busy} onClick={() => load()}>
+            <button
+              disabled={busy}
+              title="Refresh dashboard"
+              onClick={() => load()}
+            >
               Refresh
             </button>
           </nav>
+          {tab === "Recruitment" && (
+            <Recruitment key={user?.uid} refresh={data} />
+          )}
           {(tab === "Suppliers" || tab === "Inventory") && (
             <label className="formFields">
               Search by host, email, city, campaign, category or listing ID

@@ -1,7 +1,7 @@
 import { CATEGORIES } from "@/types";
 export const template =
   "name,category,quantity,daily_price,description\r\nBeach chair,Beach,4,12,Folding chair\r\n";
-export function parseInventory(csv: string) {
+export function parseCSV(csv: string, header: string) {
   if (csv.length > 300000) throw Error("Choose a CSV under 300 KB.");
   const rows: string[][] = [];
   let row: string[] = [],
@@ -24,13 +24,14 @@ export function parseInventory(csv: string) {
       }
     } else field += c;
   }
-  if (
-    quoted ||
-    rows.shift()?.join(",").toLowerCase() !== template.split("\r")[0]
-  )
+  if (quoted || rows.shift()?.join(",").toLowerCase() !== header)
     throw Error(
       "Check the column headers and quotation marks against the template.",
     );
+  return rows;
+}
+export function parseInventory(csv: string) {
+  const rows = parseCSV(csv, template.split("\r")[0]);
   if (rows.length < 1 || rows.length > 100)
     throw Error("Include 1 to 100 gear types.");
   return rows.map(([name, type, q, price, description, ...extra], i) => {

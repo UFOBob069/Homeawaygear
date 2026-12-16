@@ -41,6 +41,7 @@ export interface Provider {
   uid: string; // Firebase Auth uid — owner
   businessName: string;
   slug: string;
+  website?: string;
   logo?: string; // Storage URL
   heroImage?: string; // Storage URL
   description: string;
@@ -89,6 +90,8 @@ export interface ProviderItem {
   description: string;
   photos: string[]; // Storage URLs
   quantity?: number;
+  soldOut?: boolean;
+  season?: number[];
   blockedFrom?: string;
   blockedTo?: string;
   dailyPrice?: number | null; // optional for MVP

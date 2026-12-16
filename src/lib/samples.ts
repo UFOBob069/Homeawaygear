@@ -111,6 +111,7 @@ function sample(
     description,
     quantity,
     photos: ["/gear/" + id + ".webp"],
+    season: id === "kayak" ? [4, 5, 6, 7, 8, 9, 10] : [],
     specs: sampleSpecs[id],
     tags: [],
   };

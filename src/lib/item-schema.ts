@@ -23,6 +23,12 @@ export const itemSchema = z
       )
       .default({}),
     bundleTags: z.array(z.string().max(90)).max(30),
+    soldOut: z.boolean().default(false),
+    season: z
+      .array(z.number().int().min(1).max(12))
+      .max(12)
+      .refine((v) => new Set(v).size === v.length)
+      .default([]),
     blockedFrom: date,
     blockedTo: date,
   })

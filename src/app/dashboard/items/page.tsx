@@ -1,4 +1,5 @@
 "use client";
+import { months, seasonLabel } from "@/lib/shop";
 import { Bulk } from "@/components/Bulk";
 import { track } from "@/lib/analytics";
 import { useState } from "react";
@@ -53,6 +54,8 @@ export default function Gear() {
           ),
           dailyPrice: v("price") ? Number(v("price")) : null,
           quantity: Number(v("quantity")),
+          soldOut: form.has("soldOut"),
+          season: form.getAll("months").map(Number),
           blockedFrom: v("from"),
           blockedTo: v("to"),
           bundleTags: v("tags")
@@ -65,6 +68,17 @@ export default function Gear() {
       if (!items.length) track("first_item");
       toast.success("Gear saved");
       setItem(undefined);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function availability(i: ProviderItem) {
+    setBusy(true);
+    try {
+      await hostRequest("items", { id: i.id, soldOut: !i.soldOut });
+      toast.success(i.soldOut ? "Back in search" : "Marked sold out");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -147,7 +161,7 @@ export default function Gear() {
           />
         </label>
         <label>
-          Quantity
+          Units owned
           <input
             type="number"
             name="quantity"
@@ -185,6 +199,34 @@ export default function Gear() {
           Search tags (comma separated)
           <input name="tags" defaultValue={item?.bundleTags.join(", ")} />
         </label>
+      </details>
+      <label className="stockCheck">
+        <input type="checkbox" name="soldOut" defaultChecked={item?.soldOut} />{" "}
+        Sold out for now
+      </label>
+      <small>
+        Sold-out gear stays on your shop and drops out of general search. Update
+        it here when it’s back.
+      </small>
+      <details open={!!item?.season?.length}>
+        <summary>Rental season</summary>
+        <p>
+          Select the months you rent this out each year. Leave all unchecked for
+          year-round rentals.
+        </p>
+        <div className="seasonPicker">
+          {months.map((m, i) => (
+            <label key={m}>
+              <input
+                type="checkbox"
+                name="months"
+                value={i + 1}
+                defaultChecked={item?.season?.includes(i + 1)}
+              />
+              {m}
+            </label>
+          ))}
+        </div>
       </details>
       <details open={!!item?.blockedFrom}>
         <summary>Block unavailable dates</summary>
@@ -271,8 +313,19 @@ export default function Gear() {
                 {i.quantity || 1} {(i.quantity || 1) === 1 ? "unit" : "units"} ·{" "}
                 {i.dailyPrice == null ? "Quote" : money(i.dailyPrice) + "/day"}
               </p>
+              <p>
+                {i.soldOut ? "Sold out" : "Confirm with host"} ·{" "}
+                {seasonLabel(i.season)}
+              </p>
               {idx >= limit && <p>Hidden by plan limit</p>}
-              <div className="flex items-center justify-between mt-3">
+              <div className="flex flex-wrap gap-2 items-center justify-between mt-3">
+                <button
+                  className="textLink"
+                  disabled={busy}
+                  onClick={() => availability(i)}
+                >
+                  {i.soldOut ? "Mark back in stock" : "Mark sold out"}
+                </button>
                 <button className="pill" onClick={() => begin(i)}>
                   Edit
                 </button>

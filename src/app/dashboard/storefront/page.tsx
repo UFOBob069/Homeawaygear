@@ -51,6 +51,7 @@ function Profile({
     try {
       const input = {
         businessName: v("name"),
+        website: v("website"),
         description: v("description"),
         contactEmail: v("email"),
         contactPhone: v("phone"),
@@ -126,9 +127,24 @@ function Profile({
             <input type="tel" name="phone" defaultValue={p?.contactPhone} />
           </label>
         </div>
+        <label>
+          Public website (optional)
+          <input
+            inputMode="url"
+            name="website"
+            autoComplete="url"
+            placeholder="yourshop.com"
+            maxLength={500}
+            defaultValue={p?.website}
+          />
+          <small>
+            Travelers can visit your site directly from your storefront.
+          </small>
+        </label>
         <div className="pair">
           <label>
-            Logo (optional){p?.logo && <img alt="" src={p.logo} />}
+            Profile photo or logo (optional)
+            {p?.logo && <img alt="" src={p.logo} />}
             <input type="file" accept={imageTypes} name="logo" />
           </label>
           <label>

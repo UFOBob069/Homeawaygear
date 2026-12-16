@@ -64,7 +64,7 @@ export default function Billing() {
   }, []);
   useEffect(() => {
     if (!trial && !provider?.paid) return;
-    for (const name of ["hag-promo", "host-plan", "host-cadence"])
+    for (const name of ["hag-promo", "hag-ref", "host-plan", "host-cadence"])
       sessionStorage.removeItem(name);
     if (sessionStorage.getItem("hag-checkout") === "yes") {
       sessionStorage.removeItem("hag-checkout");

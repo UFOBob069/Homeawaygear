@@ -1,4 +1,5 @@
 "use client";
+import { signupReferral } from "@/lib/recruitment";
 import { track, campaign } from "@/lib/analytics";
 import { version } from "@/lib/policies";
 import Link from "next/link";
@@ -95,6 +96,7 @@ export default function Setup() {
           version,
           updates: data.get("updates") === "on",
           ...campaign(),
+          ...signupReferral(),
         });
       const saved = await hostRequest("profile", {
         businessName,

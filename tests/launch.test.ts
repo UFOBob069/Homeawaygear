@@ -25,6 +25,7 @@ import { GET as preview } from "../src/app/api/preview/route";
 import { GET as report, POST as manage } from "../src/app/api/owner/route";
 import { POST as help } from "../src/app/api/support/route";
 import { POST as activity } from "../src/app/api/activity/route";
+import { POST as items } from "../src/app/api/items/route";
 import { POST as inquiry } from "../src/app/api/inquiries/route";
 import { POST as launch } from "../src/app/api/launch/route";
 import { POST as profile } from "../src/app/api/profile/route";
@@ -97,6 +98,7 @@ test(
       });
     const host = {
       businessName: "Sample business",
+      website: "sample.example.com/rentals",
       description: "Demo",
       contactEmail: email,
       contactPhone: "",
@@ -133,6 +135,17 @@ test(
       const draft = await (await preview(request())).json();
       assert.equal(draft.rentals.length, 1);
       assert.ok(!JSON.stringify(draft).includes(email));
+      assert.equal(draft.host.website, "https://sample.example.com/rentals");
+      const stock = { id: draft.rentals[0].id, soldOut: true };
+      assert.equal((await items(request({ ...stock, id: key() }))).status, 409);
+      assert.equal((await items(request(stock))).status, 200);
+      const unavailable = await (await preview(request())).json();
+      assert.equal(unavailable.rentals[0].soldOut, true);
+      assert.equal(unavailable.rentals[0].quantity, 4);
+      assert.equal(
+        (await items(request({ ...stock, soldOut: false }))).status,
+        200,
+      );
       const { slug } = draft.host;
       assert.equal((await loadCatalog(slug)).rentals.length, 0);
       await requestCode(uid, email);
@@ -353,6 +366,24 @@ test(
       );
       assert.equal(reply.status, 200);
       assert.ok(events.some((e) => e.reply_to === login && e.to[0] === email));
+      const general = {
+        name: "Test",
+        email: login,
+        message: "Can I get a bundle?",
+        destination: "Orlando",
+        dates: "",
+        providerId: uid,
+      };
+      assert.equal(
+        (await inquiry(request({ ...general, itemId: key() }))).status,
+        404,
+      );
+      assert.equal((await inquiry(request(general))).status, 200);
+      assert.ok(
+        events.some(
+          (e) => e.text.includes("Storefront inquiry") && e.to[0] === email,
+        ),
+      );
       const ticket = await help(
         request({
           kind: "report",

@@ -27,7 +27,7 @@ const schema = z.object({
   destination: z.string().trim().max(180),
   dates: z.string().max(64),
   providerId: id,
-  itemId: id,
+  itemId: id.optional(),
   company_site: z.literal("").optional(),
 });
 async function limit(source: string, max: number) {
@@ -72,16 +72,16 @@ export const POST = route(async (req) => {
           .get()
       ).docs.map((d) => ({ ...d.data(), id: d.id }) as ProviderItem);
   const item = publicItems(host, items).find((i) => i.id === data.itemId);
-  if (!item) throw new RequestError("Gear not found.", 404);
+  if (data.itemId && !item) throw new RequestError("Gear not found.", 404);
   await limit("recipient-" + host.id + "-" + data.email.toLowerCase(), 5);
   const inquiry = {
     providerId: host.id,
     customerName: data.name,
     customerEmail: data.email,
-    message: item.name + " — " + data.message,
+    message: (item?.name || "Storefront inquiry") + " — " + data.message,
     destination: data.destination,
     dates: data.dates,
-    requestedCategories: [item.category],
+    requestedCategories: item ? [item.category] : [],
     status: "new",
   };
   const ref = key();

@@ -1,0 +1,72 @@
+.invitePage {
+  max-width: 1090px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 7%;
+  margin: 60px auto 100px;
+}
+.inviteKicker,
+.invitePage li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-weight: 700;
+}
+.inviteKicker,
+.invitePage li svg {
+  color: #007169;
+  flex-shrink: 0;
+}
+.invitePage h1 {
+  font-size: clamp(43px, 5.1vw, 72px);
+  line-height: 1.05;
+  margin: 19px 0;
+}
+.invitePage > div > p {
+  font-size: 20px;
+  color: var(--muted);
+}
+.invitePage ul {
+  display: grid;
+  gap: 20px;
+  margin: 32px 0;
+}
+.inviteCard {
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  box-shadow: 0 16px 55px #123a4213;
+  padding: clamp(21px, 3vw, 36px);
+  display: grid;
+  gap: 14px;
+}
+.formFields .inviteCheck {
+  display: flex;
+  gap: 10px;
+  line-height: 1.4;
+  align-items: flex-start;
+  font-weight: 500;
+}
+.inviteCheck input {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+@media (max-width: 850px) {
+  .invitePage {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 530px;
+    gap: 25px;
+    margin: 25px auto 55px;
+  }
+  .invitePage ul {
+    display: none;
+  }
+  .invitePage > div > p {
+    font-size: 17px;
+    margin-bottom: 12px;
+  }
+  .invitePage h1 {
+    font-size: 38px;
+    margin: 12px 0;
+  }
+}

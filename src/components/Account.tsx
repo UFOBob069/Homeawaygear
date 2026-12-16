@@ -1,4 +1,5 @@
 "use client";
+import { signupReferral } from "@/lib/recruitment";
 import { track, campaign } from "@/lib/analytics";
 import { hostRequest } from "@/lib/host-client";
 import { version } from "@/lib/policies";
@@ -34,10 +35,14 @@ export function AccountForm({
   const router = useRouter();
   const [invited, setInvited] = useState(false);
   useEffect(() => {
-    const match = location.hash.match(/^#promo=(HAG-[A-F0-9]{12})$/i);
+    const match = location.hash.match(
+      /^#promo=(HAG-[A-F0-9]{12})(?:&ref=([a-f0-9]{32}))?$/i,
+    );
     try {
       if (match) {
         sessionStorage.setItem("hag-promo", match[1]);
+        if (match[2]) sessionStorage.setItem("hag-ref", match[2]);
+        else sessionStorage.removeItem("hag-ref");
         history.replaceState(
           history.state,
           "",
@@ -69,6 +74,7 @@ export function AccountForm({
             action: "join",
             version,
             ...campaign(),
+            ...signupReferral(),
           });
           if (joined.created) track("sign_up");
         } catch {
@@ -86,7 +92,9 @@ export function AccountForm({
       }
       router.replace(
         !signup && new URLSearchParams(location.search).get("next") === "admin"
-          ? "/admin"
+          ? location.hash === "#recruitment"
+            ? "/admin#recruitment"
+            : "/admin"
           : signup && action === "account"
             ? "/dashboard/onboarding"
             : "/dashboard",

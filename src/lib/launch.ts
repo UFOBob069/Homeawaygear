@@ -95,28 +95,35 @@ export async function issueInvite(actor: string, email: string, plan: Plan) {
   const code = "HAG-" + randomBytes(6).toString("hex").toUpperCase(),
     db = sqlDB(),
     address = email.trim().toLowerCase();
-  await db.begin(async (tx) => {
-    await tx`select pg_advisory_xact_lock(69120101)`;
-    // Expired reservations never block a replacement. A completed trial stays single-use.
-    await tx`update hag.invites set redeemed=null where email=${address} and used_at is null and expires<now()-interval '1 hour'`;
-    if (
-      (
-        await tx`select 1 from hag.invites where email=${address} and (redeemed is not null or (not canceled and expires>now()))`
-      ).length
-    )
-      throw new RequestError(
-        "This email already has a current or used code. You can revoke an unused code before replacing it.",
-      );
-    if (
-      (
-        await tx`select 1 from hag.members m join hag.hosts h on h.id=m.id where m.email=${address} and (m.trial_end is not null or h.subscription is not null)`
-      ).length
-    )
-      throw new RequestError("Only first-time subscribers can use this offer.");
-    await tx`insert into hag.invites(code_hash,email,plan,expires) values(${digest(code)},${address},${plan},now()+interval '30 days')`;
-    await tx`insert into hag.moderation values(${randomBytes(12).toString("hex")},${actor},${digest(code)},'invite',now())`;
-  });
+  await db.begin((tx) => insertInvite(tx, actor, address, plan, code));
   return code;
+}
+export async function insertInvite(
+  tx: import("postgres").TransactionSql,
+  actor: string,
+  address: string,
+  plan: Plan,
+  code: string,
+) {
+  await tx`select pg_advisory_xact_lock(69120101)`;
+  // Expired reservations never block a replacement. A completed trial stays single-use.
+  await tx`update hag.invites set redeemed=null where email=${address} and used_at is null and expires<now()-interval '1 hour'`;
+  if (
+    (
+      await tx`select 1 from hag.invites where email=${address} and (redeemed is not null or (not canceled and expires>now()))`
+    ).length
+  )
+    throw new RequestError(
+      "This email already has a current or used code. You can revoke an unused code before replacing it.",
+    );
+  if (
+    (
+      await tx`select 1 from hag.members m join hag.hosts h on h.id=m.id where m.email=${address} and (m.trial_end is not null or h.subscription is not null)`
+    ).length
+  )
+    throw new RequestError("Only first-time subscribers can use this offer.");
+  await tx`insert into hag.invites(code_hash,email,plan,expires) values(${digest(code)},${address},${plan},now()+interval '30 days')`;
+  await tx`insert into hag.moderation values(${randomBytes(12).toString("hex")},${actor},${digest(code)},'invite',now())`;
 }
 
 // Checking a code never changes a storefront. Reserve it only under the

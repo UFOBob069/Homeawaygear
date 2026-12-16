@@ -9,6 +9,7 @@ import {
 } from "@/lib/launch";
 import { findHost, sqlDB } from "@/lib/pg";
 import { queueNow } from "@/lib/mail";
+import { attributeSignup } from "@/lib/outreach";
 import { version } from "@/lib/policies";
 const tag = z
   .string()
@@ -31,6 +32,10 @@ export const POST = route(async (req) => {
       updates: z.boolean().optional(),
       code: z.string().max(80).optional(),
       version: z.literal(version).optional(),
+      ref: z
+        .string()
+        .regex(/^[a-f0-9]{32}$/i)
+        .optional(),
       source: tag,
       campaign: tag,
       medium: tag,
@@ -47,6 +52,10 @@ export const POST = route(async (req) => {
       await db`insert into hag.members(id,email,version,agreed_at,source,campaign,medium,verified,updates) values(${uid},${email},${version},now(),${body.source || null},${body.campaign || null},${body.medium || null},${user.email_verified ? email : null},${!!body.updates}) on conflict(id) do nothing returning id`;
     if (!created.length && body.action === "consent")
       await db`update hag.members set version=${version},agreed_at=now(),email=${email},updates=${!!body.updates} where id=${uid}`;
+    if (body.ref && body.code)
+      await attributeSignup(uid, email, body.ref, body.code).catch(() =>
+        console.warn("Referral attribution deferred"),
+      );
     return { created: !!created.length };
   }
   const provider = await findHost(uid);

@@ -1,3 +1,4 @@
+import { inSeason } from "./shop";
 import { searchableSpecs, type Specs } from "./specs";
 import type { Category } from "@/types";
 export const categories = [
@@ -29,6 +30,7 @@ export type Host = {
   zipCodes: string[];
   coordinates?: LocationPin;
   radius: number;
+  website?: string;
   logo?: string;
   cover?: string;
   about: string;
@@ -49,6 +51,8 @@ export type Rental = {
   host: Host;
   specs?: Specs;
   tags: string[];
+  soldOut?: boolean;
+  season?: number[];
   blockedFrom?: string;
   blockedTo?: string;
 };
@@ -115,7 +119,12 @@ export function miles(a: LocationPin, b: LocationPin) {
       Math.sin(((a.lng - b.lng) * r) / 2) ** 2;
   return 7918 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
-export function filterRentals(all: Rental[], f: Filters, saved: string[]) {
+export function filterRentals(
+  all: Rental[],
+  f: Filters,
+  saved: string[],
+  shop = false,
+) {
   const loc = normalize(f.where);
   const [place, region] = f.where.split(",", 2).map(normalize);
   // Keep the same partial city matching when a traveler adds the state.
@@ -130,6 +139,9 @@ export function filterRentals(all: Rental[], f: Filters, saved: string[]) {
     .split(" or ")
     .map((phrase) => phrase.split(" ").map((w) => w.replace(/s$/, "")));
   const results = all.filter((item) => {
+    if (item.soldOut && (!(shop || f.saved) || f.from || f.quantity))
+      return false;
+    if (!inSeason(item.season, f.from, f.to)) return false;
     const h = item.host;
     if (f.near && (!h.coordinates || miles(f.near, h.coordinates) > f.radius))
       return false;

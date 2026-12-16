@@ -25,7 +25,8 @@ async function billingStatus(cadence: Cadence) {
     : "unavailable";
 }
 export async function GET() {
-  let directory = "unconfigured";
+  let directory = "unconfigured",
+    recruitment = "pending";
   if (usePostgres) {
     try {
       await sqlDB()`select id from hag.hosts limit 1`;
@@ -45,6 +46,21 @@ export async function GET() {
       directory = "unavailable";
     }
   }
+  if (
+    usePostgres &&
+    process.env.HAG_INVITE_SECRET &&
+    process.env.HAG_RECRUITING_ADDRESS &&
+    process.env.RESEND_API_KEY &&
+    process.env.INQUIRY_FROM
+  ) {
+    try {
+      const [r] =
+        await sqlDB()`select bool_and(has_table_privilege(current_user,tab,'SELECT') and has_table_privilege(current_user,tab,'INSERT') and has_table_privilege(current_user,tab,'UPDATE') and row_security_active(tab::regclass)) as ready from (values('hag.prospects'),('hag.outreach')) as t(tab)`;
+      recruitment = r?.ready ? "configured" : "unavailable";
+    } catch {
+      recruitment = "unavailable";
+    }
+  }
   const [billing, annualBilling] = await Promise.all([
     billingStatus("month"),
     billingStatus("year"),
@@ -54,6 +70,7 @@ export async function GET() {
       directory,
       backend: usePostgres ? "supabase" : "firebase",
       annualBilling,
+      recruitment,
       billing,
       inquiryEmail:
         process.env.RESEND_API_KEY && process.env.INQUIRY_FROM

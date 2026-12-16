@@ -1,0 +1,89 @@
+import { z } from "zod";
+import { admin, quota } from "@/lib/launch";
+import { id, RequestError, route } from "@/lib/api";
+import { key, sqlDB } from "@/lib/pg";
+import { pipeline, draft, dispatch } from "@/lib/outreach";
+import { planIds } from "@/lib/plans";
+
+const line = z
+  .string()
+  .trim()
+  .max(120)
+  .regex(/^[^\r\n]*$/);
+const fields = {
+  business: line.min(1),
+  email: z.email().max(254).toLowerCase(),
+  contact: line,
+  city: line,
+};
+const input = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("save"),
+    ...fields,
+    id: id.optional(),
+    notes: z.string().trim().max(2000),
+    permission: z.string().trim().min(4).max(300).optional(),
+    followUp: z.iso.date().nullable(),
+  }),
+  z.object({
+    action: z.literal("import"),
+    contacts: z.array(z.object(fields)).min(1).max(250),
+  }),
+  z.object({ action: z.literal("suppress"), id }),
+  z.object({
+    action: z.literal("draft"),
+    contact: id,
+    plan: z.enum(planIds),
+    subject: z
+      .string()
+      .trim()
+      .min(1)
+      .max(180)
+      .regex(/^[^\r\n]+$/),
+    intro: z.string().trim().min(1).max(1500),
+  }),
+  z.object({
+    action: z.literal("send"),
+    contact: id,
+    id,
+    fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    confirmed: z.literal(true),
+  }),
+]);
+export const GET = route(async (req) => {
+  await admin(req);
+  return pipeline();
+});
+export const POST = route(async (req) => {
+  const actor = await admin(req),
+    db = sqlDB(),
+    data = input.parse(await req.json());
+  if (data.action === "draft")
+    return draft(actor, data.contact, data.plan, data.subject, data.intro);
+  if (data.action === "send") {
+    await quota("recruit-send-" + actor, 90, 60);
+    return dispatch(actor, data.contact, data.id, data.fingerprint);
+  }
+  if (data.action === "import") {
+    const inserted =
+      await db`insert into hag.prospects(id,email,business,contact,city,actor)
+    select j.id,j.email,j.business,j.contact,j.city,${actor} from jsonb_to_recordset(${db.json(data.contacts.map((p) => ({ ...p, id: key() })))}::jsonb) as j(id text,email text,business text,contact text,city text)
+    on conflict(email) do nothing returning id`;
+    return { added: inserted.length };
+  }
+  if (data.action === "suppress") {
+    await db`update hag.prospects set unsubscribed_at=coalesce(unsubscribed_at,now()),follow_up=null,updated_at=now(),actor=${actor} where id=${data.id}`;
+    return { saved: true };
+  }
+  const permission = data.permission || null;
+  const [p] = data.id
+    ? await db`update hag.prospects set business=${data.business},contact=${data.contact},city=${data.city},notes=${data.notes},follow_up=${data.followUp},permission=coalesce(permission,${permission}),consent_at=case when ${permission}::text is null then consent_at else coalesce(consent_at,now()) end,updated_at=now(),actor=${actor}
+ where id=${data.id} and email=${data.email} and unsubscribed_at is null returning id`
+    : await db`insert into hag.prospects(id,email,business,contact,city,notes,permission,consent_at,follow_up,actor) values(${key()},${data.email},${data.business},${data.contact},${data.city},${data.notes},${permission},case when ${permission}::text is null then null else now() end,${data.followUp},${actor}) on conflict(email) do nothing returning id`;
+  if (!p)
+    throw new RequestError(
+      "That email already exists or cannot be edited. Search your contact list.",
+      409,
+    );
+  return { id: p.id };
+});

@@ -111,7 +111,7 @@ export async function countAction(id: string, period: number) {
 }
 export async function putItem(
   uid: string,
-  input: { id?: string; remove?: boolean; item?: object },
+  input: { id?: string; remove?: boolean; soldOut?: boolean; item?: object },
 ) {
   const db = sqlDB();
   return db.begin(async (tx) => {
@@ -125,6 +125,11 @@ export async function putItem(
       return removed.length
         ? { removed: true }
         : { error: "Listing not found." };
+    }
+    if (input.id && typeof input.soldOut === "boolean") {
+      const changed =
+        await tx`update hag.items set item=item||jsonb_build_object('soldOut',${input.soldOut}::boolean),updated_at=now() where id=${id} and host_id=${uid} returning id`;
+      return changed.length ? { id } : { error: "Listing not found." };
     }
     if (!input.item) return { error: "Missing gear details." };
     const item = db.json(JSON.parse(JSON.stringify(input.item)));

@@ -6,10 +6,12 @@ export function Policy({
   title,
   intro,
   sections,
+  effective = "December 15, 2026",
 }: {
   title: string;
   intro: string;
   sections: string[][];
+  effective?: string;
 }) {
   return (
     <>
@@ -17,7 +19,7 @@ export function Policy({
       <main className="legal wrap">
         <p className="eyebrow">HomeAwayGear · {operator}</p>
         <h1>{title}</h1>
-        <p>Effective December 15, 2026</p>
+        <p>Effective {effective}</p>
         <p className="intro">{intro}</p>
         {sections.map(([heading, ...body]) => (
           <section key={heading}>

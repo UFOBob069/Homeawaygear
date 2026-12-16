@@ -16,6 +16,9 @@ export default function DashboardOverview() {
     <div className="overview">
       <section className="dashboardCover">
         <div>
+          {provider.logo && (
+            <img className="profileAvatar" alt="" src={provider.logo} />
+          )}
           <span>{provider.published ? "Published" : "Private draft"}</span>
           <h1>{provider.businessName}</h1>
           <Link
@@ -64,13 +67,13 @@ export default function DashboardOverview() {
       {[
         {
           title: items.length ? "Manage your gear" : "Add your first listing",
-          sub: "Photos, rates, quantities and unavailable dates",
+          sub: "Photos, rates, quantities, seasons and sold-out status",
           icon: Package,
           url: "items",
         },
         {
-          title: "Pickup and delivery",
-          sub: "Set your hours and show your service area on the map",
+          title: "Edit storefront",
+          sub: "Name, photo, website, pickup and delivery",
           icon: Store,
           url: "storefront",
         },

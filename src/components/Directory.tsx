@@ -18,7 +18,6 @@ import {
 import {
   type Host,
   type Rental,
-  city,
   categories,
   defaultFilters,
   filterRentals,
@@ -27,7 +26,8 @@ import {
 import { Navbar } from "./layout/Navbar";
 import { Footer } from "./layout/Footer";
 import { Modal } from "./ui/Modal";
-import { Card, Listing, HandoffInfo } from "./Listing";
+import { Shop } from "./Shop";
+import { Card, Listing } from "./Listing";
 import { Search, dates } from "./Search";
 import { SpecFields } from "./Specs";
 import toast from "react-hot-toast";
@@ -40,6 +40,7 @@ const sorts = {
   name: "Name A–Z",
 };
 function FilterDialog({
+  shop,
   filters,
   items,
   apply,
@@ -47,6 +48,7 @@ function FilterDialog({
 }: {
   filters: Filters;
   items: Rental[];
+  shop: boolean;
   apply: (f: Filters) => void;
   close: () => void;
 }) {
@@ -62,6 +64,40 @@ function FilterDialog({
         }}
       >
         <h2>Filters</h2>
+        {shop && (
+          <>
+            <h3>Rental dates</h3>
+            <div className="pair">
+              <label>
+                From
+                <input
+                  type="date"
+                  value={draft.from}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      from: e.target.value,
+                      to:
+                        e.target.value && draft.to >= e.target.value
+                          ? draft.to
+                          : "",
+                    })
+                  }
+                />
+              </label>
+              <label>
+                To
+                <input
+                  type="date"
+                  value={draft.to}
+                  disabled={!draft.from}
+                  min={draft.from}
+                  onChange={(e) => setDraft({ ...draft, to: e.target.value })}
+                />
+              </label>
+            </div>
+          </>
+        )}
         <h3>How to get your gear</h3>
         <div className="flex gap-2">
           {[
@@ -88,9 +124,16 @@ function FilterDialog({
               setDraft({ ...draft, category: e.target.value, specs: {} })
             }
           >
-            {categories.map(([name]) => (
-              <option key={name}>{name}</option>
-            ))}
+            {categories
+              .filter(
+                ([name]) =>
+                  !shop ||
+                  name === "All gear" ||
+                  items.some((i) => i.category === name),
+              )
+              .map(([name]) => (
+                <option key={name}>{name}</option>
+              ))}
           </select>
         </label>
         {draft.category !== "All gear" && (
@@ -157,6 +200,7 @@ function FilterDialog({
             onClick={() =>
               setDraft({
                 ...filters,
+                ...(shop ? { from: "", to: "" } : {}),
                 category: "All gear",
                 specs: {},
                 method: "",
@@ -176,9 +220,11 @@ function FilterDialog({
   );
 }
 function CategoryBar({
+  shopItems,
   selected,
   select,
 }: {
+  shopItems?: Rental[];
   selected: string;
   select: (key: string) => void;
 }) {
@@ -229,16 +275,23 @@ function CategoryBar({
         </button>
       )}
       <div className="cats" ref={ref}>
-        {categories.map(([name, icon]) => (
-          <button
-            key={name}
-            aria-pressed={selected === name}
-            onClick={() => select(name)}
-          >
-            <img alt="" src={"/categories/" + icon + ".webp"} />
-            {name}
-          </button>
-        ))}
+        {categories
+          .filter(
+            ([name]) =>
+              !shopItems ||
+              name === "All gear" ||
+              shopItems.some((i) => i.category === name),
+          )
+          .map(([name, icon]) => (
+            <button
+              key={name}
+              aria-pressed={selected === name}
+              onClick={() => select(name)}
+            >
+              <img alt="" src={"/categories/" + icon + ".webp"} />
+              {name}
+            </button>
+          ))}
       </div>
       {edges[1] && (
         <button
@@ -318,8 +371,8 @@ export default function Directory({
   }, [filters.where, host, demo]);
   const source = scoped?.place === filters.where ? scoped.rows : rentals;
   const results = useMemo(
-    () => filterRentals(source, filters, saved),
-    [source, filters, saved],
+    () => filterRentals(source, filters, saved, !!host),
+    [source, filters, saved, host],
   );
   const show = (next: Filters, scroll = false) => {
     change(next);
@@ -405,31 +458,12 @@ export default function Directory({
       />
       <main>
         {host ? (
-          <section className="wrap storefront">
-            {host.cover && <img className="cover" alt="" src={host.cover} />}
-            <div>
-              {host.logo && <img className="hostLogo" alt="" src={host.logo} />}
-              <h1>{host.name}</h1>
-              <div className="location">
-                <MapPin size={16} />
-                {city(host)}
-                {host.radius > 0
-                  ? " · " + host.radius + " mi service area"
-                  : ""}
-              </div>
-              <p>{host.about}</p>
-            </div>
-            <div>
-              <HandoffInfo host={host} />
-              {host.sample ? (
-                <p>
-                  {preview ? "Private storefront preview" : "Sample storefront"}
-                </p>
-              ) : (
-                <p>Choose a listing below to send a private inquiry.</p>
-              )}
-            </div>
-          </section>
+          <Shop
+            host={host}
+            preview={preview}
+            filters={filters}
+            count={rentals.length}
+          />
         ) : (
           <section className="hero">
             <div className="heroArt" />
@@ -462,6 +496,7 @@ export default function Directory({
         )}
         <section ref={resultsRef} className="results">
           <CategoryBar
+            shopItems={host ? rentals : undefined}
             selected={filters.category}
             select={(category) =>
               show({ ...filters, category, what: "", specs: {} })
@@ -669,6 +704,7 @@ export default function Directory({
       <Footer />
       {modal && (
         <FilterDialog
+          shop={!!host}
           items={rentals}
           filters={filters}
           apply={show}

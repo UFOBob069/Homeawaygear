@@ -1,3 +1,4 @@
+import { publicWebsite } from "@/lib/shop";
 import { usePostgres, sqlDB, key, zipArray } from "@/lib/pg";
 import { version } from "@/lib/policies";
 import { queueNow } from "@/lib/mail";
@@ -42,6 +43,16 @@ const schema = z
       })
       .optional(),
     categories: z.array(z.enum(CATEGORIES)).max(CATEGORIES.length),
+    website: z
+      .string()
+      .trim()
+      .max(500)
+      .default("")
+      .refine(
+        (v) => !v || !!publicWebsite(v),
+        "Enter a public website like example.com.",
+      )
+      .transform(publicWebsite),
     logo: imageUrl,
     heroImage: imageUrl,
     pricingStyle: z.enum(["daily", "weekly", "custom"]),

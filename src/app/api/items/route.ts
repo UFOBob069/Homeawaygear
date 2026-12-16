@@ -14,8 +14,13 @@ export const POST = route(async (req) => {
     .object({
       id: id.optional(),
       remove: z.boolean().optional(),
+      soldOut: z.boolean().optional(),
       item: schema.optional(),
     })
+    .refine(
+      (i) => i.soldOut === undefined || (!!i.id && !i.remove && !i.item),
+      "Choose an existing listing.",
+    )
     .parse(await req.json());
   if (usePostgres || !ref) {
     const result = await putItem(provider.uid, input);
@@ -35,6 +40,11 @@ export const POST = route(async (req) => {
       const snap = await tx.get(target);
       if (!snap.exists || snap.get("providerId") !== provider.id)
         throw new RequestError("Listing not found.", 404);
+      if (typeof input.soldOut === "boolean") {
+        tx.update(target, { soldOut: input.soldOut, updatedAt: now });
+        if (host.get("published")) markCatalogChanged(tx);
+        return { id: target.id };
+      }
       if (input.remove) {
         tx.delete(target);
         if (host.get("published")) markCatalogChanged(tx);
