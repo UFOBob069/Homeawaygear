@@ -761,7 +761,7 @@ export default function Recruitment({
                 ) : (
                   <iframe
                     title="Supplier invitation preview"
-                    sandbox=""
+                    sandbox="allow-same-origin"
                     referrerPolicy="no-referrer"
                     className={
                       mode === "Mobile" ? "inviteFrame phone" : "inviteFrame"

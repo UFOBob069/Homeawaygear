@@ -14,7 +14,7 @@
 <style>
   body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;}
   table,td{mso-table-lspace:0pt;mso-table-rspace:0pt;}
-  img{-ms-interpolation-mode:bicubic;border:0;outline:none;text-decoration:none;display:block;}
+  img{-ms-interpolation-mode:bicubic;border:0;outline:none;text-decoration:none;}
   body{margin:0 !important;padding:0 !important;width:100% !important;}
   a{color:#037a74;}
   @media only screen and (max-width:620px){
@@ -27,10 +27,15 @@
     .px-price{padding-left:14px !important;padding-right:14px !important;}
     .btn a{display:block !important;}
   }
-  @media only screen and (max-width:360px){
+  @media only screen and (max-width:374px){
     .plan-price,.plan-name span{white-space:normal !important;}
     .btn a{padding-left:16px !important;padding-right:16px !important;}
     .px{padding-left:14px !important;padding-right:14px !important;}
+  }
+  @media only screen and (max-width:285px){
+    .wordmark{font-size:18px !important;}
+    .px{padding-left:6px !important;padding-right:6px !important;}
+    .btn a{padding-left:10px !important;padding-right:10px !important;}
   }
 </style>
 </head>
@@ -57,7 +62,7 @@
             <td style="padding-right:10px;vertical-align:middle;">
               <img src="{{logo_url}}" width="44" height="41" alt="" style="width:44px;height:41px;display:block;">
             </td>
-            <td style="vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:22px;line-height:26px;font-weight:bold;color:#122f3a;">
+            <td class="wordmark" style="vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:22px;line-height:26px;font-weight:bold;color:#122f3a;">
               HomeAway<span style="color:#038982;">Gear</span>
             </td>
           </tr>
