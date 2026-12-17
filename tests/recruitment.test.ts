@@ -89,7 +89,6 @@ test("the owner sample uses the invitation sender with an inert link, escaped co
       city: "Miami",
     }),
     email: "owner@example.com",
-    plan: "plus" as const,
     address: "Test office",
     sample: true as const,
   };
@@ -199,7 +198,6 @@ test(
       const write = {
         action: "draft",
         contact,
-        plan: "plus",
         ...invitationCopy(p),
       };
       assert.equal((await manage(req(write))).status, 409);
@@ -233,7 +231,10 @@ test(
       assert.ok(
         mail.text.includes(mail.code) &&
           mail.text.includes("Example office") &&
-          mail.text.includes("$100/year") &&
+          mail.text.includes("free on any plan") &&
+          mail.text.includes("Starter $5/month or $50/year") &&
+          mail.text.includes("Plus $10/month or $100/year") &&
+          mail.text.includes("Unlimited $20/month or $200/year") &&
           mail.text.includes("&ref=" + mail.id),
       );
       assert.equal(messages.length, 0);

@@ -94,19 +94,23 @@ export function checkPublication(provider: Provider) {
       409,
     );
 }
-export async function issueInvite(actor: string, email: string, plan: Plan) {
+export async function issueInvite(
+  actor: string,
+  email: string,
+  plan: Plan = "starter",
+) {
   const code = "HAG-" + randomBytes(6).toString("hex").toUpperCase(),
     db = sqlDB(),
     address = email.trim().toLowerCase();
-  await db.begin((tx) => insertInvite(tx, actor, address, plan, code));
+  await db.begin((tx) => insertInvite(tx, actor, address, code, plan));
   return code;
 }
 export async function insertInvite(
   tx: import("postgres").TransactionSql,
   actor: string,
   address: string,
-  plan: Plan,
   code: string,
+  plan: Plan = "starter",
 ) {
   await tx`select pg_advisory_xact_lock(69120101)`;
   // Expired reservations never block a replacement. A completed trial stays single-use.
@@ -125,6 +129,8 @@ export async function insertInvite(
     ).length
   )
     throw new RequestError("Only first-time subscribers can use this offer.");
+  // The legacy schema requires a tier. It is not an eligibility rule.
+  // The first confirmed subscription records the actual plan on the code.
   await tx`insert into hag.invites(code_hash,email,plan,expires) values(${digest(code)},${address},${plan},now()+interval '30 days')`;
   await tx`insert into hag.moderation values(${randomBytes(12).toString("hex")},${actor},${digest(code)},'invite',now())`;
 }
@@ -134,14 +140,14 @@ export async function insertInvite(
 export async function validatePromo(
   uid: string,
   code: string,
-  reserveFor?: Plan,
+  reserve = false,
 ) {
   requireLaunch();
   await quota("promo-" + uid, 24);
   const hash = digest(code.trim().toUpperCase());
   const db = sqlDB();
   return db.begin(async (tx) => {
-    const [invite] = await tx`select i.plan,i.expires from hag.invites i
+    const [invite] = await tx`select i.expires from hag.invites i
       join hag.members m on m.email=i.email and m.verified=i.email
       join hag.directory h on h.id=m.id
       where m.id=${uid} and m.version=${version} and h.verified and not m.paused
@@ -153,11 +159,9 @@ export async function validatePromo(
         "Check the code and use the email it was issued to for both sign-in and inquiries. Only new subscribers with an unexpired code qualify.",
         409,
       );
-    if (reserveFor) {
-      if (invite.plan !== reserveFor)
-        throw new RequestError("Choose the plan on your promo code.", 409);
+    if (reserve) {
       await tx`update hag.invites set redeemed=${uid} where code_hash=${hash}`;
     }
-    return { plan: invite.plan as Plan, expires: invite.expires, hash };
+    return { expires: invite.expires, hash };
   });
 }

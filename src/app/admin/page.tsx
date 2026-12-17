@@ -12,7 +12,7 @@ import toast from "react-hot-toast";
 import { useAuth } from "@/lib/hooks";
 import { auth } from "@/lib/firebase";
 import { sendEmailVerification, signOut } from "firebase/auth";
-import { plans, planIds, type Plan } from "@/lib/plans";
+import { plans, type Plan } from "@/lib/plans";
 import { Logo } from "@/components/layout/Navbar";
 import Link from "next/link";
 import Recruitment from "@/components/Recruitment";
@@ -52,7 +52,7 @@ type Data = {
     started: boolean;
     expired: boolean;
     expires: string;
-    plan: Plan;
+    plan: Plan | null;
     canceled: boolean;
   }[];
   requests: {
@@ -508,25 +508,15 @@ function Dashboard({
               >
                 <h2>Give a supplier 90 days free</h2>
                 <p>
-                  Choose a plan for a new supplier. They can pick monthly or
-                  annual billing. Send the link or code yourself. It works once
-                  with this email and expires in 30 days. You can revoke it
-                  until checkout starts. Stripe collects a card and bills after
-                  90 days unless they cancel.
+                  New suppliers can choose any plan with monthly or annual
+                  billing. Send the link or code yourself. It works once with
+                  this email and expires in 30 days. You can revoke it until
+                  checkout starts. Stripe collects a card and bills after 90
+                  days unless they cancel.
                 </p>
                 <label>
                   Supplier email
                   <input type="email" name="email" required />
-                </label>
-                <label>
-                  Trial plan
-                  <select name="plan">
-                    {planIds.map((p) => (
-                      <option value={p} key={p}>
-                        {plans[p].title}
-                      </option>
-                    ))}
-                  </select>
                 </label>
                 <button disabled={busy} className="action">
                   Create private code
@@ -571,7 +561,7 @@ function Dashboard({
               {data.invites.map((i) => (
                 <article key={i.code_hash}>
                   <p>
-                    {i.email} · {i.plan} ·{" "}
+                    {i.email} · {i.plan ? plans[i.plan].title : "Any plan"} ·{" "}
                     {i.used_at
                       ? "Activated " + date(i.used_at)
                       : i.canceled

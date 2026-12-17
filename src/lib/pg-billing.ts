@@ -75,7 +75,7 @@ export async function handleSubscription(
       };
       const claimed =
         eligible && sub.metadata?.promo_hash
-          ? await tx`update hag.invites set used_at=coalesce(used_at,now()) where code_hash=${sub.metadata.promo_hash} and redeemed=${host.id} and not canceled returning code_hash`
+          ? await tx`update hag.invites set plan=case when used_at is null then ${plan} else plan end,used_at=coalesce(used_at,now()) where code_hash=${sub.metadata.promo_hash} and redeemed=${host.id} and not canceled returning code_hash`
           : [];
       const published =
         eligible && (sub.status !== "trialing" || claimed.length === 1);

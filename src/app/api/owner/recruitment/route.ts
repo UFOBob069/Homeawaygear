@@ -3,7 +3,6 @@ import { admin, quota } from "@/lib/launch";
 import { id, RequestError, route } from "@/lib/api";
 import { key, sqlDB } from "@/lib/pg";
 import { pipeline, draft, dispatch } from "@/lib/outreach";
-import { planIds } from "@/lib/plans";
 
 const line = z
   .string()
@@ -33,7 +32,6 @@ const input = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("draft"),
     contact: id,
-    plan: z.enum(planIds),
     subject: z
       .string()
       .trim()
@@ -59,7 +57,7 @@ export const POST = route(async (req) => {
     db = sqlDB(),
     data = input.parse(await req.json());
   if (data.action === "draft")
-    return draft(actor, data.contact, data.plan, data.subject, data.intro);
+    return draft(actor, data.contact, data.subject, data.intro);
   if (data.action === "send") {
     await quota("recruit-send-" + actor, 90, 60);
     return dispatch(actor, data.contact, data.id, data.fingerprint);

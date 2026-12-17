@@ -76,7 +76,7 @@ export const POST = route(async (req) => {
   const tax = process.env.STRIPE_AUTOMATIC_TAX === "true";
   let sessionId = previous;
   try {
-    const offer = promo ? await validatePromo(provider.id, promo, plan) : null;
+    const offer = promo ? await validatePromo(provider.id, promo, true) : null;
     let customer = provider.stripeCustomerId;
     if (!customer) {
       const created = await stripe.customers.create(

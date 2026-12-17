@@ -10,6 +10,7 @@ export default function Suppliers() {
   return (
     <Policy
       title="Supplier Agreement"
+      effective="December 17, 2026"
       intro="When you offer gear on HomeAwayGear, you agree to these supplier terms with Eagan Digital LLC, in addition to the Terms of Use. You run your own rental business and contract directly with each traveler."
       sections={[
         [
@@ -33,7 +34,7 @@ export default function Suppliers() {
         ],
         [
           "Private promo codes",
-          "An eligible first-time subscriber can apply one code for the specified plan using the matching account and verified inquiry email. Codes expire 30 days after issue and cannot be transferred. Your 90-day trial starts when you complete Stripe checkout with a card. Nothing is due today. Unless you cancel before the trial ends, Stripe will charge the full monthly or annual price you selected plus applicable tax and renew your subscription at that frequency. A plan change in the Stripe portal keeps the original trial end date. The new price applies when the trial ends. Earlier card-free offers keep their original terms.",
+          "An eligible first-time subscriber can apply one code to any monthly or annual plan that fits their inventory using the matching account and verified inquiry email. Codes expire 30 days after issue and cannot be transferred. Your 90-day trial starts when you complete Stripe checkout with a card. Nothing is due today. Unless you cancel before the trial ends, Stripe will charge the full monthly or annual price you selected plus applicable tax and renew your subscription at that frequency. A plan change in the Stripe portal keeps the original trial end date. The new price applies when the trial ends. Earlier card-free offers keep their original terms.",
         ],
         [
           "Changes, cancellation and refunds",

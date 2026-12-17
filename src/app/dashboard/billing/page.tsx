@@ -7,6 +7,8 @@ import { useAuth, useProvider, useProviderItems } from "@/lib/hooks";
 import { hostRequest } from "@/lib/host-client";
 import {
   isPlan,
+  planIds,
+  trialPlan,
   plans,
   amount,
   itemLimitText,
@@ -82,24 +84,31 @@ export default function Billing() {
     !!items.length &&
     !provider.paused &&
     (!directory || (provider.verified && provider.agreement === version));
-  const apply = useCallback(async (value: string) => {
-    setBusy(true);
-    setError("");
-    try {
-      const result = await hostRequest("launch", {
-        action: "promo",
-        code: value.trim(),
-      });
-      if (!isPlan(result.plan)) throw Error("Please check your code.");
-      setOffer(result.plan);
-      confirm(false);
-      setEstimated(date(Date.now() + promoDays * 86400000));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  const apply = useCallback(
+    async (value: string) => {
+      setBusy(true);
+      setError("");
+      try {
+        const result = await hostRequest("launch", {
+          action: "promo",
+          code: value.trim(),
+        });
+        if (
+          !Array.isArray(result.plans) ||
+          !planIds.every((p) => result.plans.includes(p))
+        )
+          throw Error("Please check your code.");
+        setOffer(trialPlan(items.length, choice));
+        confirm(false);
+        setEstimated(date(Date.now() + promoDays * 86400000));
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [items.length, choice],
+  );
   useEffect(() => {
     if (
       ready &&
@@ -268,11 +277,10 @@ export default function Billing() {
               ) : (
                 <>
                   <div className="flex items-center gap-2 trialPrice font-bold">
-                    <TicketCheck size={22} /> Code applied ·{" "}
-                    {plans[offer].title}
+                    <TicketCheck size={22} /> Code applied · All plans
                   </div>
                   <h2>Your first 90 days are free</h2>
-                  <p>{itemLimitText(offer)} · 0% commission</p>
+                  <p>Choose your plan and how often to pay after the trial.</p>
                   <BillingCycle
                     value={cycle}
                     disabled={busy}
@@ -282,6 +290,40 @@ export default function Billing() {
                       sessionStorage.setItem("host-cadence", v);
                     }}
                   />
+                  <fieldset className="trialPlans" disabled={busy}>
+                    <legend className="sr-only">Choose your plan</legend>
+                    {planIds.map((id) => {
+                      const plan = plans[id],
+                        fits = items.length <= plan.limit;
+                      return (
+                        <label key={id} className={fits ? "" : "tooSmall"}>
+                          <input
+                            type="radio"
+                            name="trial-plan"
+                            value={id}
+                            checked={offer === id}
+                            disabled={!fits}
+                            onChange={() => {
+                              setOffer(id);
+                              setChoice(id);
+                              confirm(false);
+                              sessionStorage.setItem("host-plan", id);
+                            }}
+                          />
+                          <span>
+                            <strong>{plan.title}</strong>
+                            <small>
+                              {itemLimitText(id)}
+                              {!fits ? " · Too small for your inventory" : ""}
+                            </small>
+                          </span>
+                          <b>
+                            ${amount(id, cycle)}/{cycle}
+                          </b>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
                   <p>
                     <b>$0 today</b> · Card required. If you start today, your
                     first payment is due around {estimated}. Stripe shows the
@@ -295,7 +337,7 @@ export default function Billing() {
                       onChange={(e) => confirm(e.target.checked)}
                     />
                     <span>
-                      I authorize{" "}
+                      I authorize the {plans[offer].title} plan at{" "}
                       <b>
                         ${amount(offer, cycle)} per {cycle}
                       </b>{" "}
@@ -306,7 +348,7 @@ export default function Billing() {
                   </label>
                   {items.length > plans[offer].limit && (
                     <p role="alert">
-                      Your inventory exceeds the limit for this offer.
+                      Choose a plan that fits all your gear types.
                     </p>
                   )}
                   <button

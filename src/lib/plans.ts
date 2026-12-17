@@ -10,6 +10,12 @@ export const plans = {
 } as const;
 export type Plan = keyof typeof plans;
 export const planIds = Object.keys(plans) as Plan[];
+// Preserve the supplier’s previous choice if it still fits. Otherwise start
+// with the lowest-priced plan that can publish all their gear types.
+export function trialPlan(count: number, choice?: Plan): Plan {
+  if (choice && plans[choice].limit >= count) return choice;
+  return planIds.find((id) => plans[id].limit >= count) ?? "unlimited";
+}
 export function amount(plan: Plan, cadence: Cadence = "month") {
   return cadence === "year" ? plans[plan].annual : plans[plan].price;
 }

@@ -8,7 +8,6 @@ import {
   makeInvitation,
   type MailPreview,
 } from "./recruitment";
-import type { Plan } from "./plans";
 import type { TransactionSql } from "postgres";
 
 const mailerReady = () =>
@@ -34,7 +33,7 @@ export async function pipeline() {
   const db = sqlDB();
   const rows =
     await db`select p.id,p.business,p.contact,p.email,p.city,p.notes,p.follow_up::text,p.permission,p.consent_at,p.unsubscribed_at,
- o.id as outreach_id,o.subject,o.intro,o.sent_at,o.signup_at,o.state,i.plan,i.canceled,i.expires<=now() as expired,i.used_at,i.redeemed is not null as started,
+ o.id as outreach_id,o.subject,o.intro,o.sent_at,o.signup_at,o.state,i.canceled,i.expires<=now() as expired,i.used_at,i.redeemed is not null as started,
  d.published,(d.paid and d.status='active') as paid,
  exists(select 1 from hag.members where email=p.email) as joined,
  exists(select 1 from hag.invites a where a.email=p.email and not a.canceled and (a.expires>now() or a.redeemed is not null)) as active_code
@@ -60,7 +59,7 @@ async function recipient(tx: TransactionSql, id: string) {
 }
 async function message(tx: TransactionSql, id: string): Promise<MailPreview> {
   const [row] =
-    await tx`select p.email,p.optout,p.unsubscribed_at,o.state,o.subject,o.intro,i.plan,i.expires,i.code_hash
+    await tx`select p.email,p.optout,p.unsubscribed_at,o.state,o.subject,o.intro,i.expires,i.code_hash
  from hag.outreach o join hag.prospects p on p.id=o.prospect join hag.invites i on i.code_hash=o.code_hash and i.email=p.email
  where o.id=${id} and not i.canceled and i.expires>now() and i.redeemed is null and i.used_at is null for update of i,o`;
   if (!row || row.unsubscribed_at)
@@ -82,7 +81,6 @@ async function message(tx: TransactionSql, id: string): Promise<MailPreview> {
     subject: row.subject,
     intro: row.intro,
     email: row.email,
-    plan: row.plan,
     expires: row.expires,
     optout: row.optout,
     address: process.env.HAG_RECRUITING_ADDRESS!,
@@ -96,22 +94,20 @@ async function message(tx: TransactionSql, id: string): Promise<MailPreview> {
 export async function draft(
   actor: string,
   contact: string,
-  plan: Plan,
   subject: string,
   intro: string,
 ) {
   return sqlDB().begin(async (tx) => {
     const p = await recipient(tx, contact);
     const [last] =
-      await tx`select o.*,i.plan,i.canceled,i.expires>now() as valid,i.redeemed from hag.outreach o join hag.invites i on i.code_hash=o.code_hash where o.prospect=${contact} order by o.created_at desc limit 1`;
+      await tx`select o.*,i.canceled,i.expires>now() as valid,i.redeemed from hag.outreach o join hag.invites i on i.code_hash=o.code_hash where o.prospect=${contact} order by o.created_at desc limit 1`;
     let id = last?.id;
     if (!last || last.canceled || (!last.valid && !last.redeemed)) {
       id = randomBytes(16).toString("hex");
       const code = promo(id);
-      await insertInvite(tx, actor, p.email, plan, code);
+      await insertInvite(tx, actor, p.email, code);
       await tx`insert into hag.outreach(id,prospect,code_hash,subject,intro,actor) values(${id},${contact},${digest(code)},${subject},${intro},${actor})`;
     } else if (last.state === "draft" && !last.redeemed) {
-      await tx`update hag.invites set plan=${plan} where code_hash=${last.code_hash} and not canceled and redeemed is null`;
       await tx`update hag.outreach set subject=${subject},intro=${intro} where id=${id}`;
     } else if (last.state === "sent" || last.redeemed)
       throw new RequestError(

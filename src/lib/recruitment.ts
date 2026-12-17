@@ -1,4 +1,4 @@
-import { amount, plans, type Plan } from "./plans";
+import { planIds, plans } from "./plans";
 export const invitationSender =
   "David at HomeAwayGear <david@notify.homeawaygear.com>";
 export const replyAddress = "david@homeawaygear.com";
@@ -16,7 +16,6 @@ export type Prospect = {
   consent_at: string | null;
   unsubscribed_at: string | null;
   outreach_id?: string;
-  plan?: Plan;
   state?: "draft" | "sending" | "sent" | "failed" | "uncertain";
   sent_at?: string;
   signup_at?: string;
@@ -85,7 +84,6 @@ type Letter = {
   subject: string;
   intro: string;
   email: string;
-  plan: Plan;
   address: string;
 };
 type Invitation = Letter &
@@ -100,7 +98,7 @@ type Invitation = Letter &
     | { sample: true }
   );
 export function makeInvitation(data: Invitation) {
-  const { subject, intro, email, plan, address } = data;
+  const { subject, intro, email, address } = data;
   const code = data.sample ? "SAMPLE-ONLY" : data.code;
   const url = data.sample
     ? "https://www.homeawaygear.com/p/sun-coast"
@@ -112,9 +110,7 @@ export function makeInvitation(data: Invitation) {
     ? ""
     : "https://www.homeawaygear.com/api/unsubscribe/" + data.optout;
   const offer =
-    "I’ve included a personal invitation to try our " +
-    plans[plan].title +
-    " plan free for 90 days.";
+    "Your first 90 days are free on any plan. Choose Starter, Plus or Unlimited and pay monthly or annually after your trial.";
   const action = data.sample
     ? "View an example storefront"
     : "Set up your HomeAwayGear storefront";
@@ -132,12 +128,20 @@ export function makeInvitation(data: Invitation) {
   const signature =
     "If you’d like help getting set up, just reply to this email.\n\nDavid\nHomeAwayGear\n" +
     replyAddress;
+  const rates = planIds
+    .map(
+      (id) =>
+        plans[id].title +
+        " $" +
+        plans[id].price +
+        "/month or $" +
+        plans[id].annual +
+        "/year",
+    )
+    .join(" · ");
   const terms =
-    "Card required. Pay $0 today. After 90 days, your plan automatically renews at $" +
-    amount(plan, "month") +
-    "/month or $" +
-    amount(plan, "year") +
-    "/year, plus applicable tax, depending on the option you choose. Cancel in Billing before the trial ends to avoid a charge.";
+    "Card required. Pay $0 today. After 90 days your plan renews automatically at your chosen rate, plus applicable tax. Cancel in Billing before your trial ends to avoid a charge.\n" +
+    rates;
   const footer =
     "Promotional invitation from HomeAwayGear · Eagan Digital LLC\n" + address;
   const optout = "Unsubscribe from supplier invitations";

@@ -17,6 +17,7 @@ import {
   checkPublication,
 } from "../src/lib/launch";
 import { getAdminAuth } from "../src/lib/firebase-admin";
+import { trialPlan } from "../src/lib/plans";
 import { version } from "../src/lib/policies";
 import { loadCatalog } from "../src/lib/catalog";
 import { enqueue, flush, schedule } from "../src/lib/mail";
@@ -52,6 +53,13 @@ const local =
   ["127.0.0.1", "localhost"].includes(new URL(url).hostname) &&
   process.env.HAG_TEST_DB === "true" &&
   process.env.FIREBASE_ADMIN_PROJECT_ID?.startsWith("demo-");
+test("trial plan selection keeps the supplier’s choice or suggests the lowest tier that fits", () => {
+  assert.equal(trialPlan(1), "starter");
+  assert.equal(trialPlan(5, "unlimited"), "unlimited");
+  assert.equal(trialPlan(6, "starter"), "plus");
+  assert.equal(trialPlan(15), "plus");
+  assert.equal(trialPlan(16, "plus"), "unlimited");
+});
 test(
   "private promo codes, card checkout, webhooks, private drafts, imports, reports, moderation, expiration and delivery",
   { skip: !local },
@@ -159,7 +167,7 @@ test(
       checkPublication((await findHost(uid))!);
       const invalid = await issueInvite("owner", login, "plus");
       await assert.rejects(validatePromo(uid, invalid));
-      const revoked = await issueInvite("owner", email, "plus");
+      const revoked = await issueInvite("owner", email);
       await db`update hag.invites set canceled=true where code_hash=${digest(revoked)}`;
       await assert.rejects(validatePromo(uid, revoked));
       const expired = await issueInvite("owner", email, "plus");
@@ -175,7 +183,7 @@ test(
       const result = await (
         await launch(request({ action: "promo", code: promo.toLowerCase() }))
       ).json();
-      assert.equal(result.plan, "plus");
+      assert.deepEqual(result.plans, ["starter", "plus", "unlimited"]);
       assert.ok(!result.hash);
       assert.equal((await findHost(uid))!.published, false);
       await lockCheckout(uid, key(), 5);
@@ -199,7 +207,8 @@ test(
         active: true,
         currency: "usd",
         unit_amount:
-          (id.includes("plus") ? 1000 : 500) * (id.endsWith("_year") ? 10 : 1),
+          (id.includes("unlimited") ? 2000 : id.includes("plus") ? 1000 : 500) *
+          (id.endsWith("_year") ? 10 : 1),
         recurring: {
           interval: id.endsWith("_year") ? "year" : "month",
           interval_count: 1,
@@ -242,8 +251,8 @@ test(
         400,
       );
       assert.equal(
-        (await checkout(request({ ...choice, plan: "starter" }))).status,
-        409,
+        (await checkout(request({ ...choice, plan: "invalid" }))).status,
+        400,
       );
       assert.equal(
         (await checkout(request({ ...choice, promo: "invalid" }))).status,
@@ -253,14 +262,47 @@ test(
       assert.equal((await checkout(request({ plan: "plus" }))).status, 200);
       assert.equal(sessions[0].subscription_data, undefined);
       assert.equal(sessions[0].line_items?.[0].price, "price_plus");
-      assert.equal(
-        (await checkout(request({ ...choice, cadence: "month" }))).status,
-        200,
-      );
-      assert.equal((await checkout(request(choice))).status, 200);
-      assert.equal(expire.mock.callCount(), 2);
-      const params = sessions[2];
-      assert.equal(params.line_items?.[0].price, "price_plus_year");
+      // A code originally issued for Plus can move between all six prices
+      // before checkout completes. Changing the choice expires the old session.
+      for (const [plan, monthly] of [
+        ["starter", 5],
+        ["plus", 10],
+        ["unlimited", 20],
+      ] as const) {
+        for (const cadence of ["month", "year"]) {
+          const result = await checkout(request({ ...choice, plan, cadence }));
+          assert.equal(
+            result.status,
+            200,
+            plan + " " + cadence + " " + (await result.text()),
+          );
+          const created = sessions.at(-1)!;
+          assert.equal(
+            created.line_items?.[0].price,
+            "price_" + plan + (cadence === "year" ? "_year" : ""),
+          );
+          assert.equal(created.subscription_data?.metadata?.plan, plan);
+          assert.equal(created.subscription_data?.metadata?.cadence, cadence);
+          assert.equal(
+            created.subscription_data?.metadata?.promo_hash,
+            digest(promo),
+          );
+          assert.equal(created.subscription_data?.trial_period_days, 90);
+          assert.equal(created.payment_method_collection, "always");
+          assert.ok(
+            created.custom_text?.submit &&
+              created.custom_text.submit.message.includes(
+                "$" +
+                  monthly * (cadence === "year" ? 10 : 1) +
+                  " per " +
+                  cadence,
+              ),
+          );
+        }
+      }
+      assert.equal(expire.mock.callCount(), 6);
+      const params = sessions.at(-1)!;
+      assert.equal(params.line_items?.[0].price, "price_unlimited_year");
       assert.equal(params.automatic_tax?.enabled, true);
       assert.equal(params.payment_method_collection, "always");
       assert.deepEqual(params.allowed_payment_method_types, ["card"]);
@@ -289,7 +331,7 @@ test(
           data: [
             {
               current_period_end: now + 90 * 86400,
-              price: price("price_plus_year"),
+              price: price("price_unlimited_year"),
             },
           ],
         },
@@ -326,7 +368,13 @@ test(
       await notify();
       await notify();
       const trial = (await findHost(uid))!;
-      assert.equal(trial.plan, "plus");
+      assert.equal(trial.plan, "unlimited");
+      assert.equal(
+        (
+          await db`select plan from hag.invites where code_hash=${digest(promo)}`
+        )[0].plan,
+        "unlimited",
+      );
       assert.equal(trial.published, true);
       assert.equal(trial.paid, false);
       assert.equal(trial.billing?.cadence, "year");
@@ -416,6 +464,12 @@ test(
       assert.equal((await report(request())).status, 403);
       identity.email_verified = true;
       const summary = await (await report(request())).json();
+      const inviteFor = (code: string) =>
+        summary.invites.find(
+          (i: { code_hash: string }) => i.code_hash === digest(code),
+        );
+      assert.equal(inviteFor(invalid).plan, null);
+      assert.equal(inviteFor(promo).plan, "unlimited");
       assert.ok(
         summary.demand.some(
           (d: { guide: string; total: number }) =>
@@ -448,7 +502,7 @@ test(
       assert.ok(
         events.some(
           (e) =>
-            e.subject.includes("ending") && e.text.includes("$100 per year"),
+            e.subject.includes("ending") && e.text.includes("$200 per year"),
         ),
       );
       sub.status = "active";

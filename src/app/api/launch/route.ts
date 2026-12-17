@@ -10,6 +10,7 @@ import {
 import { findHost, sqlDB } from "@/lib/pg";
 import { queueNow } from "@/lib/mail";
 import { attributeSignup } from "@/lib/outreach";
+import { planIds } from "@/lib/plans";
 import { version } from "@/lib/policies";
 const tag = z
   .string()
@@ -86,9 +87,9 @@ export const POST = route(async (req) => {
     return { confirmed: true };
   }
   checkPublication(provider);
-  const { plan, expires } = await validatePromo(
+  const { expires } = await validatePromo(
     uid,
     z.string().trim().min(1).parse(body.code),
   );
-  return { plan, expires };
+  return { plans: planIds, expires };
 });

@@ -13,7 +13,6 @@ import toast from "react-hot-toast";
 import { Modal } from "@/components/ui/Modal";
 import { hostRequest } from "@/lib/host-client";
 import { parseCSV } from "@/lib/import";
-import { plans, planIds, type Plan } from "@/lib/plans";
 import {
   stage,
   invitationCopy,
@@ -564,7 +563,6 @@ export default function Recruitment({
                       const mail = await call({
                         action: "draft",
                         contact: person.id,
-                        plan: form.get("plan") as Plan,
                         subject: form.get("subject"),
                         intro: form.get("intro"),
                       });
@@ -572,7 +570,6 @@ export default function Recruitment({
                       pick({
                         ...person,
                         ...Object.fromEntries(form),
-                        plan: form.get("plan") as Plan,
                         active_code: true,
                         state: retry ? person.state : "draft",
                         outreach_id: mail.id,
@@ -582,28 +579,10 @@ export default function Recruitment({
                     });
                   }}
                 >
-                  <label>
-                    90 days free on
-                    <select
-                      name="plan"
-                      defaultValue={person.active_code ? person.plan : "plus"}
-                    >
-                      {planIds.map((p) => (
-                        <option
-                          key={p}
-                          value={p}
-                          disabled={!!retry && person.plan !== p}
-                        >
-                          {plans[p].title} · ${plans[p].price}/mo or $
-                          {plans[p].annual}/yr
-                        </option>
-                      ))}
-                    </select>
-                    <small>
-                      Starter covers 5 gear types, Plus covers 15 and Unlimited
-                      has no limit.
-                    </small>
-                  </label>
+                  <p className="crmHelp">
+                    90 days free on any plan. The supplier chooses Starter, Plus
+                    or Unlimited and monthly or annual billing at checkout.
+                  </p>
                   <label>
                     Subject
                     <input
