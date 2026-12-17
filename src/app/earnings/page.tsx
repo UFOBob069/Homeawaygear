@@ -1,12 +1,13 @@
+import { pageMeta } from "@/lib/seo";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import Calculator from "./Calculator";
-export const metadata = {
-  alternates: { canonical: "/earnings" },
-  title: "Host earnings calculator | HomeAwayGear",
-  description:
-    "Compare the monthly cost of listing rental gear on HomeAwayGear with percentage-based platform fees.",
-};
+export const metadata = pageMeta(
+  "/earnings",
+  "Supplier earnings calculator | HomeAwayGear",
+  "Compare the cost of listing your gear on HomeAwayGear with percentage-based fees. See how much rental income you could keep.",
+  { supplier: true },
+);
 export default function Earnings() {
   return (
     <>

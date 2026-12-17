@@ -99,7 +99,7 @@ export function Shop({
             onClick={() => show(true)}
           >
             <Mail size={18} />
-            {preview ? "Contact disabled in preview" : "Contact host"}
+            {preview ? "Contact disabled in preview" : "Contact supplier"}
           </button>
           <small>Confirm dates, quantities and payment directly.</small>
         </aside>

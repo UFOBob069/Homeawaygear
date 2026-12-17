@@ -117,7 +117,8 @@ test(
       heroImage: "",
       pricingStyle: "daily",
     };
-    let requestId = "";
+    let requestId = "",
+      gearRequestId = "";
     try {
       assert.equal((await report(request())).status, 403);
       assert.equal(
@@ -395,10 +396,32 @@ test(
         }),
       );
       requestId = (await ticket.json()).ref;
+      const gearRequest = {
+        kind: "gear",
+        listing: "orlando-fl--baby-gear",
+        website: "",
+        email: login,
+        message: "Stroller needed for our trip",
+        company_site: "",
+      };
+      assert.equal(
+        (await help(request({ ...gearRequest, listing: "/invalid-route" })))
+          .status,
+        400,
+      );
+      const gearTicket = await help(request(gearRequest));
+      assert.equal(gearTicket.status, 200);
+      gearRequestId = (await gearTicket.json()).ref;
       identity.email = login;
       assert.equal((await report(request())).status, 403);
       identity.email_verified = true;
       const summary = await (await report(request())).json();
+      assert.ok(
+        summary.demand.some(
+          (d: { guide: string; total: number }) =>
+            d.guide === gearRequest.listing && d.total >= 1,
+        ),
+      );
       assert.ok(
         summary.requests.some((r: { id: string }) => r.id === requestId),
       );
@@ -445,7 +468,7 @@ test(
     } finally {
       await db`delete from hag.mail where recipient_id=${uid}`;
       await db`delete from hag.activity where scope=${uid}`;
-      await db`delete from hag.requests where id=${requestId}`;
+      await db`delete from hag.requests where id in (${requestId},${gearRequestId})`;
       await db`delete from hag.moderation where target=${uid} or target in (select code_hash from hag.invites where email in (${email},${login}))`;
       await db`delete from hag.invites where email in (${email},${login})`;
       await db`delete from hag.members where id=${uid}`;

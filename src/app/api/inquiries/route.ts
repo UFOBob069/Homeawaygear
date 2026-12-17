@@ -62,7 +62,7 @@ export const POST = route(async (req) => {
         .then((r) =>
           r.exists ? ({ ...r.data(), id: r.id } as Provider) : null,
         );
-  if (!host?.published) throw new RequestError("Host not available.", 404);
+  if (!host?.published) throw new RequestError("Supplier not available.", 404);
   const items = usePostgres
     ? await inventory(host.id)
     : (

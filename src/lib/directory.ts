@@ -62,7 +62,7 @@ export function method(h: Host) {
     both: "Pickup or delivery",
     delivery: "Delivery only",
     pickup: "Pickup only",
-    ask: "Arrange with host",
+    ask: "Arrange with supplier",
   }[h.handoff];
 }
 export const money = (price: number) =>

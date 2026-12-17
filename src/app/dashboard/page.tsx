@@ -80,7 +80,7 @@ export default function DashboardOverview() {
         {
           title: "Plans and billing",
           sub: provider.published
-            ? "Manage your host subscription"
+            ? "Manage your supplier subscription"
             : "Review listing plans",
           icon: CreditCard,
           url: "billing",

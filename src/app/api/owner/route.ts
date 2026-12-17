@@ -7,7 +7,7 @@ import { flush, schedule } from "@/lib/mail";
 export const GET = route(async (req) => {
   await admin(req);
   const db = sqlDB();
-  const [members, requests, invites, mail, activity, review] =
+  const [members, requests, invites, mail, activity, demand, review] =
     await Promise.all([
       db`select m.id,m.email,m.source,m.campaign,m.medium,m.joined_at,d.profile->>'businessName' as name,d.profile->>'contactEmail' as contact,d.city,d.region,d.slug,d.verified,coalesce(to_timestamp((d.profile->'billing'->>'trialUntil')::double precision),d.trial_end) as trial_end,d.published,d.plan,d.status,(d.paid and d.status='active') as paid,d.profile->'billing'->>'cadence' as cadence,m.paused,
  (select count(*)::int from hag.inquiries where host_id=m.id) as leads,
@@ -18,9 +18,10 @@ export const GET = route(async (req) => {
       db`select code_hash,email,plan,expires,used_at,redeemed is not null as started,expires<=now() as expired,canceled from hag.invites order by created_at desc limit 500`,
       db`select m.kind,m.state,m.id,h.email,m.attempts from hag.mail m join hag.members h on h.id=m.recipient_id where m.state in ('failed','scheduled','sending') order by m.due limit 200`,
       db`select kind,sum(total)::int total from hag.activity where day>current_date-30 group by kind`,
+      db`select listing as guide,count(*)::int as total from hag.requests where kind='gear' and created_at>now()-interval '30 days' group by listing order by total desc, listing limit 30`,
       db`select kind,created_at,host_id from hag.reviews where status='open' order by created_at desc limit 100`,
     ]);
-  return { members, requests, invites, mail, activity, review };
+  return { members, requests, invites, mail, activity, demand, review };
 });
 export const POST = route(async (req) => {
   const actor = await admin(req),

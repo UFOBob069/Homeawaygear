@@ -94,7 +94,7 @@ function Profile({
       <section>
         <h3>Public profile</h3>
         <label>
-          Host or business name
+          Your name or business name
           <input
             required
             name="name"

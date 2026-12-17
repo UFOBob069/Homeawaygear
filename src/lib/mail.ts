@@ -208,5 +208,5 @@ export async function flush(uid?: string) {
 }
 export async function queueNow(kind: string, uid: string, ref?: string) {
   await enqueue(kind, uid, ref);
-  await flush(uid).catch(() => console.warn("Host notification deferred"));
+  await flush(uid).catch(() => console.warn("Supplier notification deferred"));
 }

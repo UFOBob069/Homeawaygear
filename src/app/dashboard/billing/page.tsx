@@ -160,7 +160,7 @@ export default function Billing() {
   }
   return (
     <>
-      <h1>Host billing</h1>
+      <h1>Supplier billing</h1>
       <p className="my-3">
         {provider.published ? "Your storefront is live. " : ""}You have{" "}
         {items.length} gear {items.length === 1 ? "type" : "types"}. Quantities

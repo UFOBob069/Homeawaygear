@@ -114,7 +114,7 @@ export default function Calculator() {
           </div>
         ))}
         <Link className="action" href="/hosts#plans">
-          Explore host plans <ArrowRight size={18} />
+          Explore supplier plans <ArrowRight size={18} />
         </Link>
       </div>
     </section>

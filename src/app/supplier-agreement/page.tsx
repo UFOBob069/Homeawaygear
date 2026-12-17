@@ -1,13 +1,16 @@
+import { pageMeta } from "@/lib/seo";
 import { Policy } from "@/components/Policy";
-export const metadata = {
-  title: "Host Agreement | HomeAwayGear",
-  alternates: { canonical: "/supplier-agreement" },
-};
+export const metadata = pageMeta(
+  "/supplier-agreement",
+  "Supplier Agreement | HomeAwayGear",
+  "Review listing rules, payment terms and your responsibilities as an independent gear rental supplier on HomeAwayGear.",
+  { supplier: true },
+);
 export default function Suppliers() {
   return (
     <Policy
-      title="Host Agreement"
-      intro="When you offer gear on HomeAwayGear, you agree to these host terms with Eagan Digital LLC, in addition to the Terms of Use. You run your own rental business and contract directly with each traveler."
+      title="Supplier Agreement"
+      intro="When you offer gear on HomeAwayGear, you agree to these supplier terms with Eagan Digital LLC, in addition to the Terms of Use. You run your own rental business and contract directly with each traveler."
       sections={[
         [
           "Your storefront",
@@ -35,7 +38,7 @@ export default function Suppliers() {
         [
           "Changes, cancellation and refunds",
           "Go to Dashboard, Billing, then Manage billing in Stripe to cancel before renewal. Review the dates, prices and any prorated adjustments in Stripe before confirming a change. Contact support for changes unavailable in Stripe. A downgrade keeps your oldest listings visible within the new limit. Cancellation stops renewal and normally keeps access through the paid period. Deleting listings or hiding a storefront does not cancel billing.",
-          "If a payment fails we may hide the storefront until resolved. Contact support about billing errors or a refund request. Partial-period refunds are not automatic. We honor applicable statutory rights. Travelers should direct rental refund requests to the host.",
+          "If a payment fails we may hide the storefront until resolved. Contact support about billing errors or a refund request. Partial-period refunds are not automatic. We honor applicable statutory rights. Travelers should direct rental refund requests to the supplier.",
         ],
         [
           "Claims and enforcement",

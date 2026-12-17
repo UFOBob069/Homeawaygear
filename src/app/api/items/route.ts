@@ -34,7 +34,7 @@ export const POST = route(async (req) => {
   return db.runTransaction(async (tx) => {
     const host = await tx.get(ref);
     if (host.get("uid") !== provider.uid)
-      throw new RequestError("Unknown host.", 403);
+      throw new RequestError("Unknown supplier.", 403);
     const now = FieldValue.serverTimestamp();
     if (input.id) {
       const snap = await tx.get(target);

@@ -1,0 +1,421 @@
+.guidePage,
+.aboutPage {
+  max-width: 1220px;
+  overflow-wrap: anywhere;
+}
+.guideCrumbs,
+.guideCrumbs a,
+.guideLabel,
+.guideCall,
+.guideAdvice li,
+.guideAdvice h2,
+.guidePlaces span,
+.guideRelated,
+.guidePage .action,
+.aboutPage .action {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.guideCrumbs {
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 14px;
+  padding: 20px 0 23px;
+  color: var(--muted);
+}
+.guideCrumbs a:hover,
+.guideRelated a:hover {
+  text-decoration: underline;
+}
+.guideCrumbs span {
+  color: var(--ink);
+  font-weight: 650;
+}
+.guideTop {
+  display: grid;
+  grid-template-columns: 55% 45%;
+  background: #eff8f6;
+  border-radius: 28px;
+  overflow: hidden;
+  align-items: stretch;
+}
+.guideTop > div {
+  padding: clamp(26px, 4.5vw, 64px);
+}
+.guideTop > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 305px;
+  max-height: 550px;
+  object-position: center;
+}
+.guideLabel {
+  font-size: 14px;
+  color: #00746c;
+  font-weight: 750;
+  margin-bottom: 15px;
+}
+.guideTop h1,
+.aboutPage h1 {
+  font-size: clamp(34px, 4vw, 58px);
+  line-height: 1.09;
+  letter-spacing: -0.047em;
+}
+.guidePage p,
+.aboutPage p {
+  color: #42565e;
+  font-size: 17px;
+  line-height: 1.62;
+  margin-top: 14px;
+}
+.guideTop .action,
+.aboutPage .action {
+  width: fit-content;
+  margin-top: 23px;
+}
+.guideBlock {
+  padding-top: 43px;
+}
+.guideTopics,
+.guidePlaces,
+.guideItems,
+.guideAdvice,
+.aboutSteps {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 24px;
+}
+.guideTopics a {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 17px;
+  min-width: 0;
+}
+.guideTopics strong,
+.guideItems strong {
+  font-size: 18px;
+  font-weight: 750;
+  display: block;
+}
+.guideTopics a > svg {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.guideTopics a > img {
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.guideTopics span,
+.guideItems span {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 3px;
+}
+.guidePlaces a,
+.guideItems a {
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  min-width: 0;
+}
+.guidePlaces a:hover,
+.guideItems a:hover,
+.guideTopics a:hover {
+  box-shadow: 0 8px 20px #073d4215;
+  transform: translateY(-2px);
+}
+.guidePlaces img,
+.guideItems img {
+  width: 100%;
+  aspect-ratio: 1.85;
+  object-fit: cover;
+}
+.guidePlaces a > div {
+  display: grid;
+  padding: 18px 22px;
+  align-items: center;
+  gap: 6px 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.guidePlaces span {
+  grid-column: 1/-1;
+  gap: 6px;
+  color: var(--teal);
+  font-weight: 680;
+  font-size: 13px;
+}
+.guidePlaces strong {
+  font: 800 23px var(--title);
+}
+.guideItems {
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+}
+.guideItems a {
+  padding: 12px 12px 18px;
+  max-width: 420px;
+}
+.guideItems img {
+  border-radius: 15px;
+  margin-bottom: 12px;
+}
+.guideItems b {
+  display: block;
+  margin-top: 8px;
+}
+.guideAdvice {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.guideAdvice > div {
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+}
+.guideAdvice > div + div {
+  background: #fff6ed;
+  border: none;
+}
+.guideAdvice h2 {
+  font-size: 23px;
+}
+.guideAdvice li {
+  margin-top: 12px;
+  font-weight: 650;
+}
+.guideAdvice svg {
+  color: var(--teal);
+}
+.guideAdvice p {
+  font-size: 16px;
+}
+.guideCall {
+  background: #edf7f6;
+  gap: 23px;
+  margin: 48px 0 0;
+  padding: 30px;
+  border-radius: 24px;
+}
+.guideCall > svg {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+.guideCall h2 {
+  font-size: 24px;
+}
+.guideCall .action {
+  margin-left: auto;
+  width: fit-content;
+}
+.guideCall p {
+  margin-top: 5px;
+  font-size: 16px;
+}
+.guideRelated {
+  gap: 22px;
+  margin-top: 26px;
+  flex-wrap: wrap;
+}
+.missingGear {
+  margin-top: 20px;
+  scroll-margin: 25px;
+  max-width: 720px;
+}
+.missingGear summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  color: #006d65;
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+.missingGear summary::-webkit-details-marker {
+  display: none;
+}
+.missingGear details[open] summary svg {
+  transform: rotate(90deg);
+}
+.missingGear form {
+  padding: 22px;
+  background: #f5f9f9;
+  border-radius: 20px;
+  margin-top: 15px;
+}
+.missingGear form p {
+  margin: 0;
+  font-size: 15px;
+}
+.missingGear .action {
+  justify-self: start;
+}
+.aboutPage {
+  padding-top: 18px;
+}
+.aboutHero {
+  display: grid;
+  grid-template-columns: 1fr 0.9fr;
+  gap: 6%;
+  align-items: center;
+  background: #f2f8f7;
+  border-radius: 28px;
+  overflow: hidden;
+}
+.aboutHero > div {
+  padding: clamp(24px, 4vw, 55px) 0 clamp(24px, 4vw, 55px)
+    clamp(24px, 4vw, 55px);
+}
+.aboutHero h1 span {
+  color: #00746c;
+}
+.aboutHero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left center;
+  min-height: 330px;
+}
+.aboutSteps article {
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 24px;
+}
+.aboutSteps img {
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+  margin-bottom: 18px;
+}
+.aboutSteps p {
+  font-size: 16px;
+  margin-top: 8px;
+}
+.aboutNote {
+  max-width: 760px;
+  margin: 52px auto 0;
+}
+.aboutNote .textLink {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1000px) {
+  .guideTopics,
+  .guidePlaces {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .guideCall > svg {
+    display: none;
+  }
+  .aboutHero {
+    gap: 4%;
+  }
+  .aboutSteps {
+    gap: 10px;
+  }
+  .aboutSteps article {
+    padding: 18px;
+  }
+}
+@media (max-width: 760px) {
+  .guideTop,
+  .aboutHero,
+  .aboutSteps,
+  .guideAdvice {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border-radius: 21px;
+  }
+  .aboutHero > div,
+  .guideTop > div {
+    padding: 23px;
+  }
+  .guideTop > img,
+  .aboutHero img {
+    grid-row: 1;
+    min-height: 0;
+    height: clamp(155px, 46vw, 245px);
+  }
+  .guidePage p,
+  .aboutPage p {
+    font-size: 16px;
+  }
+  .guideCrumbs {
+    font-size: 13px;
+    padding: 13px 0 16px;
+  }
+  .guideAdvice,
+  .aboutSteps {
+    gap: 14px;
+  }
+  .guideAdvice > div {
+    padding: 19px;
+  }
+  .guideCall {
+    flex-direction: column;
+    align-items: start;
+    gap: 15px;
+    margin-top: 30px;
+    padding: 23px;
+  }
+  .guideCall .action {
+    margin: 0;
+  }
+  .guideTopics {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .guideTopics a {
+    padding: 12px 15px;
+  }
+  .guideTopics a img {
+    width: 55px;
+    height: 55px;
+  }
+  .guidePlaces {
+    gap: 12px;
+  }
+  .guidePlaces a > div {
+    padding: 12px;
+    gap: 4px;
+  }
+  .guidePlaces strong {
+    font-size: 18px;
+  }
+  .guidePlaces img {
+    aspect-ratio: 1.25;
+  }
+  .guidePlaces a > div > svg {
+    display: none;
+  }
+  .guidePlaces strong {
+    grid-column: 1/-1;
+  }
+  .guideBlock {
+    padding-top: 30px;
+  }
+  .guideRelated {
+    gap: 12px;
+  }
+  .aboutSteps img {
+    float: left;
+    width: 56px;
+    height: 56px;
+    margin: 0 14px 0 0;
+  }
+  .aboutSteps h3 {
+    display: flex;
+    align-items: center;
+    min-height: 56px;
+  }
+  .aboutSteps p {
+    clear: both;
+  }
+  .aboutNote {
+    margin-top: 34px;
+  }
+}

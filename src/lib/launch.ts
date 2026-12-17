@@ -10,7 +10,10 @@ export const digest = (s: string) =>
   createHash("sha256").update(s).digest("hex");
 export function requireLaunch() {
   if (!usePostgres)
-    throw new RequestError("This feature needs the live host directory.", 503);
+    throw new RequestError(
+      "This feature needs the live supplier directory.",
+      503,
+    );
 }
 export async function admin(req: Request) {
   const user = await identity(req);
@@ -87,7 +90,7 @@ export function checkPublication(provider: Provider) {
     throw new RequestError("Confirm your inquiry email first.", 409);
   if (provider.agreement !== version)
     throw new RequestError(
-      "Accept the current host terms before publishing.",
+      "Accept the current supplier terms before publishing.",
       409,
     );
 }

@@ -138,7 +138,7 @@ export default function Setup() {
         </p>
       </div>
       <label>
-        Host or business name
+        Your name or business name
         <input
           required
           name="name"
@@ -242,7 +242,7 @@ export default function Setup() {
           </Link>{" "}
           and{" "}
           <Link target="_blank" href="/supplier-agreement">
-            Host Agreement
+            Supplier Agreement
           </Link>
           . I’ve read the{" "}
           <Link target="_blank" href="/privacy">

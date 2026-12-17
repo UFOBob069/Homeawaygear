@@ -62,7 +62,7 @@ export function Publish({ host, count }: { host: Provider; count: number }) {
               </Link>{" "}
               and{" "}
               <Link href="/supplier-agreement" target="_blank">
-                Host Agreement
+                Supplier Agreement
               </Link>
               .
             </span>

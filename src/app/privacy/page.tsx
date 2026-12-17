@@ -1,8 +1,11 @@
+import { pageMeta } from "@/lib/seo";
 import { Policy } from "@/components/Policy";
-export const metadata = {
-  title: "Privacy Policy | HomeAwayGear",
-  alternates: { canonical: "/privacy" },
-};
+export const metadata = pageMeta(
+  "/privacy",
+  "Privacy Policy | HomeAwayGear",
+  "Learn how Eagan Digital LLC handles your information, supplier invitations, analytics and privacy requests on HomeAwayGear.",
+  {},
+);
 export default function Privacy() {
   return (
     <Policy
@@ -12,8 +15,8 @@ export default function Privacy() {
       sections={[
         [
           "What we collect",
-          "Hosts provide login details, an inquiry address, a business profile, service areas, images, gear, rates, availability and billing information. We record account activity, agreement versions, promo code use, subscription status, support requests and moderation actions. Stripe handles payment credentials. We receive billing identifiers and subscription details.",
-          "If you contact a host, we collect your name, email address, selected gear, trip dates, location and message. Support forms also collect what you choose to share, such as a website or reported listing. Avoid adding sensitive information, payment details or personal information about children.",
+          "Suppliers provide login details, an inquiry address, a business profile, service areas, images, gear, rates, availability and billing information. We record account activity, agreement versions, promo code use, subscription status, support requests and moderation actions. Stripe handles payment credentials. We receive billing identifiers and subscription details.",
+          "If you contact a supplier, we collect your name, email address, selected gear, trip dates, location and message. We use gear requests to identify what travelers need in each area, recruit suppliers and respond to requests. Support forms also collect what you choose to share, such as a website or reported listing. Avoid adding sensitive information, payment details or personal information about children.",
         ],
         [
           "Supplier invitations",
@@ -22,7 +25,7 @@ export default function Privacy() {
         [
           "What others see",
           "Public storefronts may show your selected name, map pin, service area, hours, website, photos and listing details. Use an approximate public location and leave private information out of public text and images. Images can be viewed by anyone with the file link. Public pages may appear in search engines.",
-          "The directory keeps your inquiry address out of the public contact form. We store inquiries in the host inbox and forward them by email. The host sees the traveler’s details. Replying directly reveals the host’s email to the traveler. Hosts handle their own use of rental information.",
+          "The directory keeps your inquiry address out of the public contact form. We store inquiries in the supplier inbox and forward them by email. The supplier sees the traveler’s details. Replying directly reveals the supplier’s email to the traveler. Suppliers handle their own use of rental information.",
         ],
         [
           "Search, location and voice",
@@ -30,7 +33,7 @@ export default function Privacy() {
         ],
         [
           "Cookies and analytics",
-          "We use browser storage for sign-in, saved favorites, plan selection, your pending promo code and your privacy choices. If you opt in, we count interactions like page visits, listing views, account setup, subscriptions and inquiries. We may associate outreach campaign tags with a host account. Google Analytics may use cookies, device and traffic information to measure these events. We do not include inquiry messages, voice transcripts or email fields in our analytics events.",
+          "We use browser storage for sign-in, saved favorites, plan selection, your pending promo code and your privacy choices. If you opt in, we count interactions like page visits, listing views, account setup, subscriptions and inquiries. We may associate outreach campaign tags with a supplier account. Google Analytics may use cookies, device and traffic information to measure these events. We do not include inquiry messages, voice transcripts or email fields in our analytics events.",
           "Choose Cookie settings in the footer to change your preference. Declining optional analytics does not affect your ability to browse or publish. You can clear saved items and preferences in your browser. Service logs and abuse prevention may use network information such as IP addresses, request details and hashed rate limits.",
         ],
         [
@@ -40,7 +43,7 @@ export default function Privacy() {
         ],
         [
           "Retention and choices",
-          "We retain information as needed for the service, support, safety, dispute resolution and legal or accounting obligations. Cancellation or trial expiration hides listings and preserves your drafts. Contact us to request access, correction, deletion, a copy of your information or account closure. We may verify your identity and retain records when required or permitted by law. Copies already delivered to a host or traveler are outside our control.",
+          "We retain information as needed for the service, support, safety, dispute resolution and legal or accounting obligations. Cancellation or trial expiration hides listings and preserves your drafts. Contact us to request access, correction, deletion, a copy of your information or account closure. We may verify your identity and retain records when required or permitted by law. Copies already delivered to a supplier or traveler are outside our control.",
           "The service is intended for adults. Contact us if a child has submitted personal information. We use access controls to protect information, but no system is perfectly secure. We will update the date of this policy and give notice of material changes as appropriate.",
         ],
       ]}

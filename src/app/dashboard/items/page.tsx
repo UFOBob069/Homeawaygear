@@ -314,7 +314,7 @@ export default function Gear() {
                 {i.dailyPrice == null ? "Quote" : money(i.dailyPrice) + "/day"}
               </p>
               <p>
-                {i.soldOut ? "Sold out" : "Confirm with host"} ·{" "}
+                {i.soldOut ? "Sold out" : "Confirm with supplier"} ·{" "}
                 {seasonLabel(i.season)}
               </p>
               {idx >= limit && <p>Hidden by plan limit</p>}

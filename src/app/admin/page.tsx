@@ -1,5 +1,13 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import {
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+  useSyncExternalStore,
+} from "react";
+import type { User } from "firebase/auth";
+import { tabs, adminTab, adminUrl } from "@/lib/admin-tabs";
 import toast from "react-hot-toast";
 import { useAuth } from "@/lib/hooks";
 import { auth } from "@/lib/firebase";
@@ -61,23 +69,89 @@ type Data = {
     state: string;
     attempts: number;
   }[];
+  demand: { guide: string; total: number }[];
   activity: { kind: string; total: number }[];
   review: { host_id: string; kind: string; created_at: string }[];
 };
-const tabs = [
-  "Suppliers",
-  "Recruitment",
-  "Requests",
-  "Promo codes",
-  "Inventory",
-  "Activity",
-  "Delivery",
-];
+function subscribe(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+const getTab = () => adminTab(location.hash);
+const initialTab = () => adminTab("");
+
 const date = (d: string) => new Date(d).toLocaleDateString("en-US");
 export default function Owner() {
   const { user, loading } = useAuth();
+  const [error, err] = useState("");
+  const current = useSyncExternalStore(subscribe, getTab, initialTab);
+  const [slow, markSlow] = useState(false);
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => markSlow(true), 12000);
+    return () => clearTimeout(timer);
+  }, [loading]);
+  return (
+    <main className="wrap ownerPage">
+      <header>
+        <Logo />
+        {user && (
+          <button className="textLink" onClick={() => signOut(auth)}>
+            Sign out
+          </button>
+        )}
+      </header>
+      <p className="eyebrow">Eagan Digital LLC · Owner access</p>
+      <h1>Supplier dashboard</h1>
+      {loading ? (
+        <p role="status">
+          Checking your sign-in…{" "}
+          {slow && (
+            <button className="textLink" onClick={() => location.reload()}>
+              Reload
+            </button>
+          )}
+        </p>
+      ) : !user ? (
+        <Link className="action" href={adminUrl("#" + current, true)}>
+          Sign in to manage suppliers
+        </Link>
+      ) : !user.emailVerified ? (
+        <button
+          className="action"
+          onClick={async () => {
+            try {
+              await sendEmailVerification(user);
+              err("Check your inbox, then sign in again.");
+            } catch {
+              err("Couldn’t send a verification email. Please try later.");
+            }
+          }}
+        >
+          Verify your login email
+        </button>
+      ) : (
+        <Dashboard key={user.uid} user={user} current={current} />
+      )}
+      {error && (
+        <p className="notice" role="status">
+          {error}
+        </p>
+      )}
+    </main>
+  );
+}
+
+function Dashboard({
+  user,
+  current,
+}: {
+  user: User;
+  current: keyof typeof tabs;
+}) {
+  const tab = tabs[current];
+  const request = useRef<AbortController | null>(null);
   const [data, set] = useState<Data>(),
-    [tab, to] = useState(tabs[0]),
     [error, err] = useState(""),
     [busy, wait] = useState(false),
     [token, code] = useState(""),
@@ -95,47 +169,88 @@ export default function Owner() {
   }
   const load = useCallback(
     async (body?: object) => {
-      if (!user?.emailVerified) return;
+      if (request.current) return;
+      const controller = new AbortController();
+      const { signal } = controller;
+      request.current = controller;
       wait(true);
       err("");
+      const timer = setTimeout(
+        () => {
+          controller.abort();
+          request.current = null;
+          wait(false);
+          err(
+            body
+              ? "The server took too long. Refresh to check whether your change went through."
+              : "The dashboard took too long to load. Check your connection and try again.",
+          );
+        },
+        body ? 45000 : 15000,
+      );
+      signal.addEventListener("abort", () => clearTimeout(timer), {
+        once: true,
+      });
       try {
-        const headers = {
-          Authorization: "Bearer " + (await user.getIdToken()),
-          "Content-Type": "application/json",
-        };
-        if (body) {
+        const token = await user.getIdToken();
+        if (signal.aborted) return;
+        if (auth.currentUser?.uid !== user.uid)
+          throw Error("Your sign-in changed. Please sign in again.");
+        async function send(change?: object) {
           const res = await fetch("/api/owner", {
-            method: "POST",
-            headers,
-            body: JSON.stringify(body),
+            method: change ? "POST" : "GET",
+            headers: {
+              Authorization: "Bearer " + token,
+              "Content-Type": "application/json",
+            },
+            body: change ? JSON.stringify(change) : undefined,
+            cache: "no-store",
+            signal,
           });
-          const answer = await res.json();
-          if (!res.ok) throw Error(answer.error);
+          if ((res.status === 401 || res.status === 403) && !signal.aborted) {
+            set(undefined);
+            code("");
+          }
+          const answer = await res.json().catch(() => null);
+          if (!res.ok || !answer)
+            throw Error(
+              answer?.error || "Couldn’t load supplier data. Please try again.",
+            );
+          return answer;
+        }
+        if (body) {
+          const answer = await send(body);
+          if (signal.aborted) return;
           if (answer.code) code(answer.code);
         }
-        const res = await fetch("/api/owner", { headers, cache: "no-store" });
-        const answer = await res.json();
-        if (!res.ok) throw Error(answer.error);
-        if (auth.currentUser?.uid === user.uid) set(answer);
+        const answer = await send();
+        if (signal.aborted) return;
+        if (auth.currentUser?.uid !== user.uid)
+          throw Error("Your sign-in changed. Please sign in again.");
+        set(answer);
       } catch (e) {
-        err((e as Error).message);
+        if (!signal.aborted)
+          err(
+            e instanceof Error && e.message
+              ? e.message
+              : "Couldn’t load the dashboard.",
+          );
       } finally {
-        wait(false);
+        clearTimeout(timer);
+        if (request.current === controller) {
+          request.current = null;
+          wait(false);
+        }
       }
     },
     [user],
   );
   useEffect(() => {
-    const sync = () =>
-      to(location.hash === "#recruitment" ? "Recruitment" : tabs[0]);
-    sync();
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, []);
-  useEffect(() => {
-    set(undefined);
-    code("");
     void load();
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
   }, [load]);
   const all = data?.members || [],
     paid = all.filter((h) => h.paid);
@@ -155,58 +270,54 @@ export default function Owner() {
       .includes(query.toLowerCase()),
   );
   return (
-    <main className="wrap ownerPage">
-      <header>
-        <Logo />
-        {user && (
-          <button className="textLink" onClick={() => signOut(auth)}>
-            Sign out
+    <>
+      <nav aria-label="Supplier dashboard">
+        {Object.entries(tabs).map(([key, label]) => (
+          <a
+            key={key}
+            href={"#" + key}
+            aria-current={current === key ? "page" : undefined}
+          >
+            {label}
+          </a>
+        ))}
+        {data && (
+          <button
+            disabled={busy}
+            title="Refresh dashboard"
+            onClick={() => load()}
+          >
+            {busy ? "Refreshing…" : "Refresh"}
           </button>
         )}
-      </header>
-      <p className="eyebrow">Eagan Digital LLC · Owner access</p>
-      <h1>Supplier dashboard</h1>
-      {loading ? (
-        <p>Loading…</p>
-      ) : !user ? (
-        <Link
-          className="action"
-          href={
-            tab === "Recruitment"
-              ? "/login?next=admin#recruitment"
-              : "/login?next=admin"
-          }
-        >
-          Sign in to manage suppliers
-        </Link>
-      ) : !user.emailVerified ? (
-        <button
-          className="action"
-          onClick={async () => {
-            try {
-              await sendEmailVerification(user);
-              err("Check your inbox, then sign in again.");
-            } catch {
-              err("Couldn’t send a verification email. Please try later.");
-            }
-          }}
-        >
-          Verify your login email
-        </button>
-      ) : null}
-      {error && (
-        <p className="notice" role="status">
-          {error}
-        </p>
+      </nav>
+      {tab !== "Recruitment" && (
+        <h2 className="ownerHeading" aria-live="polite">
+          {tab}
+        </h2>
       )}
+      {error && (
+        <div role="alert" className="notice">
+          {error}{" "}
+          <button
+            type="button"
+            className="textLink"
+            disabled={busy}
+            onClick={() => load()}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {!data && !error && <p role="status">Loading {tab.toLowerCase()}…</p>}
       {data && (
         <>
-          {tab !== "Recruitment" && (
+          {tab === "Suppliers" && (
             <section className="ownerGrid">
               {[
                 ["Accounts", all.length],
                 ["Published", all.filter((h) => h.published).length],
-                ["Paid hosts", paid.length],
+                ["Paid suppliers", paid.length],
                 [
                   "Monthly plan value",
                   "$" +
@@ -234,37 +345,12 @@ export default function Owner() {
               ))}
             </section>
           )}
-          <nav>
-            {tabs.map((label) => (
-              <button
-                key={label}
-                aria-pressed={tab === label}
-                onClick={() => {
-                  to(label);
-                  history.replaceState(
-                    history.state,
-                    "",
-                    label === "Recruitment" ? "/admin#recruitment" : "/admin",
-                  );
-                }}
-              >
-                {label}
-              </button>
-            ))}
-            <button
-              disabled={busy}
-              title="Refresh dashboard"
-              onClick={() => load()}
-            >
-              Refresh
-            </button>
-          </nav>
           {tab === "Recruitment" && (
             <Recruitment key={user?.uid} refresh={data} />
           )}
           {(tab === "Suppliers" || tab === "Inventory") && (
             <label className="formFields">
-              Search by host, email, city, campaign, category or listing ID
+              Search by supplier, email, city, campaign, category or listing ID
               <input value={query} onChange={(e) => search(e.target.value)} />
             </label>
           )}
@@ -337,20 +423,21 @@ export default function Owner() {
               <article key={r.id}>
                 <div>
                   <h3>
-                    {r.kind} · {date(r.created_at)}
+                    {r.kind === "gear" ? "Gear request" : r.kind} ·{" "}
+                    {date(r.created_at)}
                   </h3>
                   <a href={"mailto:" + r.email} className="textLink">
                     {r.email}
                   </a>
                   <p>{r.website}</p>
-                  <p>{r.message}</p>
+                  <p className="whitespace-pre-line">{r.message}</p>
                   <small>{r.id}</small>
-                  {r.listing && (
+                  {r.kind === "report" && r.listing && (
                     <button
                       className="textLink"
                       onClick={() => {
                         search(r.listing);
-                        to("Inventory");
+                        location.hash = "inventory";
                       }}
                     >
                       Find reported item
@@ -496,10 +583,10 @@ export default function Owner() {
                     className="textLink"
                     onClick={() => {
                       search(h.email);
-                      to("Suppliers");
+                      location.hash = "suppliers";
                     }}
                   >
-                    Review host
+                    Review supplier
                   </button>
                 </article>
               )),
@@ -516,6 +603,23 @@ export default function Owner() {
                   <b>{r.total}</b>
                 </article>
               ))}
+              <h2>Gear requests by guide</h2>
+              <p>
+                Travelers’ submissions over the past 30 days. See Requests for
+                dates and details. Repeat requests are counted.
+              </p>
+              {data.demand?.length ? (
+                data.demand.map((d) => (
+                  <article key={d.guide}>
+                    <strong className="capitalize">
+                      {d.guide.replace("--", " · ").replaceAll("-", " ")}
+                    </strong>
+                    <b>{d.total}</b>
+                  </article>
+                ))
+              ) : (
+                <p>No gear requests yet.</p>
+              )}
               <h2>Billing issues</h2>
               {all
                 .filter((h) =>
@@ -565,15 +669,31 @@ export default function Owner() {
               ))}
             </>
           )}
-          {!busy &&
-            ((tab === "Suppliers" && !hosts.length) ||
-              (tab === "Requests" && !data.requests.length) ||
-              (tab === "Inventory" && !hosts.some((h) => h.items)) ||
-              (tab === "Delivery" && !data.mail.length)) && (
-              <p className="notice">Nothing to show yet.</p>
-            )}
+          {tab === "Suppliers" && !hosts.length && (
+            <p className="notice">
+              {query
+                ? "No suppliers match this search."
+                : "No supplier accounts yet."}
+            </p>
+          )}
+          {tab === "Requests" && !data.requests.length && (
+            <p className="notice">
+              No requests yet. Traveler gear requests, support messages and
+              listing reports will appear here.
+            </p>
+          )}
+          {tab === "Inventory" && !hosts.some((h) => h.inventory.length) && (
+            <p className="notice">
+              {query
+                ? "No listings match this search."
+                : "No gear listings yet."}
+            </p>
+          )}
+          {tab === "Delivery" && !data.mail.length && (
+            <p className="notice">No pending or failed emails.</p>
+          )}
         </>
       )}
-    </main>
+    </>
   );
 }

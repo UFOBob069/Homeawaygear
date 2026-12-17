@@ -1,13 +1,16 @@
+import { pageMeta } from "@/lib/seo";
 import { Policy } from "@/components/Policy";
-export const metadata = {
-  title: "Terms of Use | HomeAwayGear",
-  alternates: { canonical: "/terms" },
-};
+export const metadata = pageMeta(
+  "/terms",
+  "Terms of Use | HomeAwayGear",
+  "Read the terms for using the HomeAwayGear directory and arranging rentals directly with independent suppliers.",
+  {},
+);
 export default function Terms() {
   return (
     <Policy
       title="Terms of Use"
-      intro="Eagan Digital LLC operates HomeAwayGear. These terms form an agreement between you and Eagan Digital LLC for use of the directory. The Host Agreement also applies if you list equipment."
+      intro="Eagan Digital LLC operates HomeAwayGear. These terms form an agreement between you and Eagan Digital LLC for use of the directory. The Supplier Agreement also applies if you list equipment."
       sections={[
         [
           "Who can use the site",
@@ -15,7 +18,7 @@ export default function Terms() {
         ],
         [
           "What the directory does",
-          "We display host listings and help travelers contact independent suppliers. A listing, a verified email or a search result is not an endorsement, inspection or guarantee. Sample storefronts are illustrations and cannot accept requests. Dates, location estimates, equipment descriptions and availability may be incomplete or inaccurate.",
+          "We list rental gear and help travelers contact independent suppliers. A listing, a verified email or a search result is not an endorsement, inspection or guarantee. Sample storefronts are illustrations and cannot accept requests. Dates, location estimates, equipment descriptions and availability may be incomplete or inaccurate.",
           "Eagan Digital LLC does not own, supply, deliver or maintain listed equipment. We do not act as a party, agent, broker, insurer or guarantor in a rental agreement. We collect fees for our listing service only.",
         ],
         [

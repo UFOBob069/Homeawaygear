@@ -137,7 +137,9 @@ export default function MapView({
       className="mapPane"
       ref={el}
       aria-label={
-        onPick ? "Choose an approximate service area" : "Map of host locations"
+        onPick
+          ? "Choose an approximate service area"
+          : "Map of supplier locations"
       }
     />
   );

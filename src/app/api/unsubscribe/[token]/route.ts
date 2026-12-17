@@ -17,7 +17,7 @@ function page(body: string) {
 }
 export function GET() {
   return page(
-    '<h1>Supplier invitations</h1><p>Stop recruitment emails. You’ll still get account and traveler messages if you host with us.</p><form method="post"><button style="padding:14px 20px;border:none;border-radius:24px;background:#007e78;color:white;font:inherit">Unsubscribe</button></form>',
+    '<h1>Supplier invitations</h1><p>Stop recruitment emails. You’ll still get account and traveler messages if you list gear with us.</p><form method="post"><button style="padding:14px 20px;border:none;border-radius:24px;background:#007e78;color:white;font:inherit">Unsubscribe</button></form>',
   );
 }
 export async function POST(

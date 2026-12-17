@@ -3,7 +3,8 @@ import { signupReferral } from "@/lib/recruitment";
 import { track, campaign } from "@/lib/analytics";
 import { hostRequest } from "@/lib/host-client";
 import { version } from "@/lib/policies";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { adminUrl } from "@/lib/admin-tabs";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { auth, configured, emulated } from "@/lib/firebase";
@@ -29,9 +30,13 @@ export function AccountForm({
 }) {
   const { user, loading } = useAuth();
   const [visible, setVisible] = useState(false);
-  const [busy, setBusy] = useState(false),
-    [email, setEmail] = useState(""),
-    [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const [ownerPath, setOwnerPath] = useState("");
+  useEffect(() => {
+    if (!signup && new URLSearchParams(location.search).get("next") === "admin")
+      setOwnerPath(adminUrl(location.hash));
+  }, [signup]);
   const router = useRouter();
   const [invited, setInvited] = useState(false);
   useEffect(() => {
@@ -55,6 +60,10 @@ export function AccountForm({
   async function submit(action: "account" | "google" | "reset") {
     setBusy(true);
     try {
+      // Vaults can populate native input values without firing React change events.
+      const inputs = form.current && new FormData(form.current);
+      const email = String(inputs?.get("email") || "").trim();
+      const password = String(inputs?.get("password") || "");
       if (action === "reset") {
         if (!email) return toast.error("Enter your email first.");
         await sendPasswordResetEmail(auth, email);
@@ -92,9 +101,7 @@ export function AccountForm({
       }
       router.replace(
         !signup && new URLSearchParams(location.search).get("next") === "admin"
-          ? location.hash === "#recruitment"
-            ? "/admin#recruitment"
-            : "/admin"
+          ? adminUrl(location.hash)
           : signup && action === "account"
             ? "/dashboard/onboarding"
             : "/dashboard",
@@ -124,10 +131,14 @@ export function AccountForm({
     return (
       <div className="formFields">
         <Link
-          href={invited ? "/dashboard/billing" : "/dashboard"}
+          href={ownerPath || (invited ? "/dashboard/billing" : "/dashboard")}
           className="action"
         >
-          {invited ? "Continue with my offer" : "Open dashboard"}{" "}
+          {ownerPath
+            ? "Open supplier admin"
+            : invited
+              ? "Continue with my offer"
+              : "Open dashboard"}{" "}
           <ArrowRight size={18} />
         </Link>
       </div>
@@ -136,7 +147,7 @@ export function AccountForm({
     <>
       {!configured && (
         <p className="notice">
-          Host accounts aren’t available on this preview.
+          Supplier accounts aren’t available on this preview.
         </p>
       )}
       {emulated && (
@@ -164,7 +175,7 @@ export function AccountForm({
           </Link>{" "}
           and{" "}
           <Link target="_blank" href="/supplier-agreement">
-            Host Agreement
+            Supplier Agreement
           </Link>{" "}
           and acknowledge our{" "}
           <Link target="_blank" href="/privacy">
@@ -174,20 +185,24 @@ export function AccountForm({
         </p>
       )}
       <form
+        ref={form}
+        method="post"
         className="formFields accountForm"
         onSubmit={(e) => {
           e.preventDefault();
           submit("account");
         }}
       >
-        <label>
+        <label htmlFor="account-email">
           Email
           <input
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            id="account-email"
+            name="email"
+            autoCapitalize="none"
+            spellCheck={false}
             type="email"
             placeholder="you@example.com"
-            autoComplete="email"
+            autoComplete="username"
             required
           />
         </label>
@@ -196,8 +211,7 @@ export function AccountForm({
           <div className="passwordEntry">
             <input
               id="host-pass"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              name="password"
               type={visible ? "text" : "password"}
               minLength={signup ? 8 : 6}
               placeholder={signup ? "8 or more characters" : ""}
@@ -251,12 +265,12 @@ export function AccountForm({
           </button>
         )}
       <p className="mt-5 text-sm text-center">
-        {signup ? "Already a host? " : "New here? "}
+        {signup ? "Already a supplier? " : "New here? "}
         <Link
           className="underline font-bold"
           href={signup ? "/login" : "/signup"}
         >
-          {signup ? "Log in" : "Create a host account"}
+          {signup ? "Log in" : "Create a supplier account"}
         </Link>
       </p>
     </>
@@ -278,7 +292,7 @@ export default function Account({
       <div className="mx-auto max-w-md px-4 mt-12">
         <div className="bg-white rounded-xl p-7">
           <h1 className="text-2xl">
-            {signup ? "Create your host account" : "Welcome back"}
+            {signup ? "Create your supplier account" : "Welcome back"}
           </h1>
           <p className="mt-2 text-slate-600">
             {signup

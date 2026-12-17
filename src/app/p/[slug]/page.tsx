@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/seo";
 import { catalog } from "@/lib/catalog";
 import { notFound } from "next/navigation";
 import Directory from "@/components/Directory";
@@ -11,19 +12,22 @@ export async function generateMetadata({ params }: Props) {
     hosts: [host],
     rentals,
   } = await getStore(slug);
-  if (!host || host.sample || !rentals.length)
-    return { robots: { index: false } };
-  return {
-    title:
-      host.name +
-      " · Gear rentals in " +
-      host.city +
-      ", " +
-      host.state +
-      " | HomeAwayGear",
-    description: host.about.slice(0, 160),
-    alternates: { canonical: "/p/" + encodeURIComponent(host.slug) },
-  };
+  if (!host) notFound();
+  const place = [host.city, host.state].filter(Boolean).join(", ");
+  const title = host.name + " · Gear rentals in " + place + " | HomeAwayGear";
+  return pageMeta(
+    "/p/" + encodeURIComponent(host.slug),
+    title,
+    host.sample
+      ? "Explore a sample HomeAwayGear storefront. Example listings can’t accept rental requests."
+      : host.about.slice(0, 160) ||
+          "See gear, rates and handoff options from " +
+            host.name +
+            " in " +
+            place +
+            ".",
+    { privatePage: !!host.sample || !rentals.length },
+  );
 }
 export default async function Store({ params }: Props) {
   const { slug } = await params;

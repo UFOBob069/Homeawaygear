@@ -40,7 +40,7 @@ export function Policy({
         </section>
         <nav>
           <Link href="/terms">Terms of Use</Link>
-          <Link href="/supplier-agreement">Host Agreement</Link>
+          <Link href="/supplier-agreement">Supplier Agreement</Link>
           <Link href="/privacy">Privacy Policy</Link>
         </nav>
       </main>

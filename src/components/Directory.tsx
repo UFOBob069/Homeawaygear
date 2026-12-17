@@ -334,7 +334,9 @@ export default function Directory({
     saved: query.get("saved") === "1",
   });
   const [saved, setSaved] = useState<string[]>([]),
-    [current, setCurrent] = useState<Rental>(),
+    [current, setCurrent] = useState<Rental | undefined>(() =>
+      host ? rentals.find((r) => r.id === query.get("item")) : undefined,
+    ),
     [modal, setModal] = useState(false),
     [map, setMap] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -484,7 +486,7 @@ export default function Directory({
                   </svg>
                 </span>
               </h1>
-              <p>Rent travel gear from local hosts at your destination.</p>
+              <p>Rent travel gear from local suppliers at your destination.</p>
               <Search
                 key={JSON.stringify(filters)}
                 filters={filters}
@@ -636,12 +638,12 @@ export default function Directory({
                     {results.some((i) => i.host.coordinates) ? (
                       <MapView items={results} onOpen={setCurrent} />
                     ) : (
-                      <p>No host pins for these listings yet.</p>
+                      <p>No supplier pins for these listings yet.</p>
                     )}
                     <small>
                       Approximate service areas.{" "}
                       {results.some((i) => !i.host.coordinates) &&
-                        "Hosts without a pin appear in the list only."}
+                        "Suppliers without a pin appear in the list only."}
                     </small>
                   </aside>
                 )}

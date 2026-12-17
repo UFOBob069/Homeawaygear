@@ -111,15 +111,17 @@ export function Navbar({
             {menu && (
               <div className="navMenu pop" onClick={() => setMenu(false)}>
                 {user ? (
-                  <Link href="/dashboard">Host dashboard</Link>
+                  <Link href="/dashboard">Supplier dashboard</Link>
                 ) : (
                   <>
                     <Link href="/login">Log in</Link>
-                    <Link href="/signup">Create host account</Link>
+                    <Link href="/signup">Create supplier account</Link>
                   </>
                 )}
-                <Link href="/hosts">Host plans</Link>
+                <Link href="/hosts">Supplier plans</Link>
                 <Link href="/earnings">Earnings calculator</Link>
+                <Link href="/rentals">Rental guides</Link>
+                <Link href="/about">About HomeAwayGear</Link>
                 <button onClick={() => setHow(true)}>How it works</button>
                 <Link href="/">Explore gear</Link>
               </div>
@@ -136,17 +138,17 @@ export function Navbar({
                 [
                   MapPin,
                   "Find your gear",
-                  "Search by destination and item. Add your trip dates to exclude dates hosts have blocked.",
+                  "Search by destination and item. Add your trip dates to exclude dates suppliers have blocked.",
                 ],
                 [
                   MessagesSquare,
-                  "Talk to a local host",
-                  "Confirm availability, the total cost and any deposit directly with the host.",
+                  "Talk to a local supplier",
+                  "Confirm availability, the total cost and any deposit directly with the supplier.",
                 ],
                 [
                   Handshake,
                   "Meet up or get delivery",
-                  "Agree on pickup, delivery and returns. Pay the host directly. HomeAwayGear lists gear and never handles rental money or guarantees bookings.",
+                  "Agree on pickup, delivery and returns. Pay the supplier directly. HomeAwayGear lists gear and never handles rental money or guarantees bookings.",
                 ],
               ] as const
             ).map(([Icon, title, copy]) => (
@@ -163,7 +165,7 @@ export function Navbar({
               href="/hosts"
               onClick={() => setHow(false)}
             >
-              See host plans <ArrowRight size={17} />
+              See supplier plans <ArrowRight size={17} />
             </Link>
           </div>
         </Modal>

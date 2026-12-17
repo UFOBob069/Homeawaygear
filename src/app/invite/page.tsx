@@ -1,13 +1,16 @@
+import { pageMeta } from "@/lib/seo";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { RequestInvitation } from "./request";
 import "./invite.css";
 import { MessagesSquare, Store, BadgePercent } from "lucide-react";
 import Link from "next/link";
-export const metadata = {
-  title: "Request a supplier invitation | HomeAwayGear",
-  robots: { index: false, follow: false },
-};
+export const metadata = pageMeta(
+  "/invite",
+  "Request a supplier invitation | HomeAwayGear",
+  "Tell David about your rental business and request a personal invitation to list gear on HomeAwayGear.",
+  { supplier: true, privatePage: true },
+);
 export default function Invite() {
   return (
     <>

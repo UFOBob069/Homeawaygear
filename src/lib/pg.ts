@@ -117,7 +117,7 @@ export async function putItem(
   return db.begin(async (tx) => {
     await tx`select id from hag.hosts where id=${uid} for update`;
     const [h] = await tx`select plan from hag.directory where id=${uid}`;
-    if (!h) return { error: "Host not found." };
+    if (!h) return { error: "Supplier not found." };
     const id = input.id || key();
     if (input.remove && input.id) {
       const removed =

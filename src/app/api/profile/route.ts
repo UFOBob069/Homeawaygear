@@ -74,7 +74,7 @@ export const POST = route(async (req) => {
     const [m] =
       await db`select version,verified from hag.members where id=${uid}`;
     if (!m || m.version !== version)
-      throw new RequestError("Please accept the host terms first.");
+      throw new RequestError("Please accept the supplier terms first.");
     const [r] =
       await db`insert into hag.hosts(id,slug,profile,city,region,zips) values(${uid},${slug},${db.json(input)},${a.city},${a.state},${zipArray(a.zipCodes)}) on conflict(id) do update set profile=excluded.profile || (case when hag.hosts.profile ? 'billing' then jsonb_build_object('billing',hag.hosts.profile->'billing') else '{}'::jsonb end),city=excluded.city,region=excluded.region,zips=excluded.zips,updated_at=now() returning slug`;
     if (r.slug === slug && m.verified === input.contactEmail.toLowerCase())

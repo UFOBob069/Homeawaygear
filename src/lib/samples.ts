@@ -168,7 +168,7 @@ export const samples = [
     "Baby & kids",
     "Full-size wooden crib",
     20,
-    "A full-size crib with a fitted sheet. Coordinate setup and collection with your host.",
+    "A full-size crib with a fitted sheet. Coordinate setup and collection with your supplier.",
     3,
   ),
   sample(

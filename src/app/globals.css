@@ -3228,13 +3228,20 @@ footer .wrap {
   margin: 24px 0;
   gap: 8px;
 }
+.ownerHeading {
+  margin: 24px 0 14px;
+  font-size: 24px;
+  letter-spacing: -0.035em;
+}
+.ownerPage nav a,
 .ownerPage nav button {
+  text-align: center;
   padding: 10px 14px;
   font-weight: 650;
   border-radius: 24px;
   background: #f5f7f7;
 }
-.ownerPage nav button[aria-pressed="true"] {
+.ownerPage nav a[aria-current="page"] {
   background: #006d65;
   color: white;
 }

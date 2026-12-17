@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -5,12 +6,12 @@ import { Plans } from "@/components/Plans";
 import { AccountForm } from "@/components/Account";
 import { ArrowUpRight, Store } from "lucide-react";
 import "./hosts.css";
-export const metadata = {
-  title: "Rent out your gear to travelers | HomeAwayGear",
-  alternates: { canonical: "/hosts" },
-  description:
-    "Create a local gear rental storefront. Set your rates, offer pickup or delivery and keep 100% of each rental. Monthly listing plans start at $5.",
-};
+export const metadata = pageMeta(
+  "/hosts",
+  "Rent out your gear to travelers | HomeAwayGear",
+  "Create a gear rental storefront, set your rates and keep 100% of rental income. List up to five gear types for $5 a month or $50 a year.",
+  { supplier: true },
+);
 export default function Hosts() {
   return (
     <>
@@ -20,7 +21,7 @@ export default function Hosts() {
           <div className="wrap">
             <div className="hostPitch">
               <div className="hostBadge">
-                <Store size={18} /> For local hosts
+                <Store size={18} /> For local suppliers
               </div>
               <h1>
                 Rent out your gear.

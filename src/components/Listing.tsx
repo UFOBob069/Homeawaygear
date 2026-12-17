@@ -116,7 +116,7 @@ export function HandoffInfo({ host: h }: { host: Host }) {
   return (
     <div className="handoff">
       {h.handoff === "ask" && (
-        <span>Ask the host about pickup and delivery.</span>
+        <span>Ask the supplier about pickup and delivery.</span>
       )}
       {(h.handoff === "pickup" || h.handoff === "both") && (
         <div>
@@ -210,7 +210,7 @@ export function Listing({
             <p className="gearSeason">
               {item.soldOut
                 ? "Sold out · Ask about future dates"
-                : "Confirm availability with the host"}{" "}
+                : "Confirm availability with the supplier"}{" "}
               · {seasonLabel(item.season)}
             </p>
             <p>{item.description}</p>
@@ -251,11 +251,11 @@ export function Listing({
                 ? "Contact disabled in preview"
                 : item.soldOut
                   ? "Ask about future dates"
-                  : "Contact host"}
+                  : "Contact supplier"}
             </button>
             <p className="fine">
               Confirm availability{period ? " for " + period : ""} and pay the
-              host directly. HomeAwayGear doesn’t process rentals.
+              supplier directly. HomeAwayGear doesn’t process rentals.
             </p>
             {!h.sample && (
               <Link
@@ -348,21 +348,21 @@ export function HostInquiry({
         <p>This sample shop shows how inquiries work. Sending is disabled.</p>
       ) : (
         <p>
-          The host can reply to your email. Your information goes only to the
-          host and HomeAwayGear.
+          The supplier can reply to your email. Your information goes only to
+          the supplier and HomeAwayGear.
         </p>
       )}
       {sent ? (
         <p role="status">
-          Your inquiry is in the host’s inbox. They can reply to you by email.
-          No booking has been made.
+          Your inquiry is in the supplier’s inbox. They can reply to you by
+          email. No booking has been made.
         </p>
       ) : (
         <form onSubmit={send}>
           <h3>Send an inquiry</h3>
           <p className="fine">
-            We share your name, email and request with the host. By sending, you
-            agree to our{" "}
+            We share your name, email and request with the supplier. By sending,
+            you agree to our{" "}
             <Link className="underline" href="/terms" target="_blank">
               terms
             </Link>{" "}
@@ -394,7 +394,7 @@ export function HostInquiry({
           </label>
           {error && <p role="alert">{error}</p>}
           <button className="action" disabled={busy || h.sample}>
-            {h.sample ? "Sample only" : busy ? "Sending…" : "Send to host"}
+            {h.sample ? "Sample only" : busy ? "Sending…" : "Send to supplier"}
             <ArrowRight size={18} />
           </button>
         </form>

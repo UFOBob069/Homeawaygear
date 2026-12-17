@@ -47,7 +47,7 @@ export const POST = route(async (req) => {
   const db = sqlDB();
   if (body.action === "join" || body.action === "consent") {
     if (!body.version)
-      throw new RequestError("Review and accept the host terms first.");
+      throw new RequestError("Review and accept the supplier terms first.");
     const created =
       await db`insert into hag.members(id,email,version,agreed_at,source,campaign,medium,verified,updates) values(${uid},${email},${version},now(),${body.source || null},${body.campaign || null},${body.medium || null},${user.email_verified ? email : null},${!!body.updates}) on conflict(id) do nothing returning id`;
     if (!created.length && body.action === "consent")
