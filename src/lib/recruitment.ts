@@ -1,6 +1,6 @@
 import { amount, plans, type Plan } from "./plans";
 export const invitationSender =
-  "David Eagan at HomeAwayGear <david@notify.homeawaygear.com>";
+  "David at HomeAwayGear <david@notify.homeawaygear.com>";
 export const replyAddress = "david@homeawaygear.com";
 export const requestLink = "https://www.homeawaygear.com/invite";
 export const contactHeader = "business,email,contact,city";
@@ -130,7 +130,7 @@ export function makeInvitation(data: Invitation) {
       new Date(data.expires).toUTCString() +
       ".";
   const signature =
-    "If you’d like help getting set up, just reply to this email.\n\nDavid Eagan\nHomeAwayGear\n" +
+    "If you’d like help getting set up, just reply to this email.\n\nDavid\nHomeAwayGear\n" +
     replyAddress;
   const terms =
     "Card required. Pay $0 today. After 90 days, your plan automatically renews at $" +

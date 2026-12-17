@@ -8,7 +8,7 @@ import {
 import { emailInput, stopNotes } from "../src/lib/admin-email";
 import { getAdminAuth } from "../src/lib/firebase-admin";
 import { sqlDB, key } from "../src/lib/pg";
-import { invitationSender, replyAddress } from "../src/lib/recruitment";
+import { replyAddress } from "../src/lib/recruitment";
 
 const url = process.env.HAG_DATABASE_URL;
 const local =
@@ -134,7 +134,10 @@ test(
       assert.equal((await post(send)).status, 200);
       assert.equal(messages.length, 1);
       assert.deepEqual(messages[0].body, note.payload);
-      assert.equal(note.payload.from, invitationSender);
+      assert.equal(
+        note.payload.from,
+        "David at HomeAwayGear <david@notify.homeawaygear.com>",
+      );
       assert.equal(note.payload.reply_to, replyAddress);
       assert.deepEqual(note.payload.to, [to]);
       assert.ok(note.payload.text.startsWith(draft.body));

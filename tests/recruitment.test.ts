@@ -96,6 +96,10 @@ test("the owner sample uses the invitation sender with an inert link, escaped co
   const mail = makeInvitation(details),
     payload = invitationPayload(mail);
   assert.deepEqual(payload.to, [details.email]);
+  assert.ok(payload.text.includes("\n\nDavid\nHomeAwayGear\n"));
+  assert.ok(payload.html.includes("David<br>HomeAwayGear<br>"));
+  assert.doesNotMatch(payload.text + payload.html, /David Eagan/i);
+  assert.match(payload.text, /Eagan Digital LLC/);
   assert.equal(payload.subject, "[Test] An invitation for Seaside Rentals");
   assert.match(payload.text, /Hi Sarah,\n\nI’m David/);
   assert.ok(
@@ -256,7 +260,7 @@ test(
       assert.equal(messages[0].text, mail.text);
       assert.equal(
         messages[0].from,
-        "David Eagan at HomeAwayGear <david@notify.homeawaygear.com>",
+        "David at HomeAwayGear <david@notify.homeawaygear.com>",
       );
       assert.equal(messages[0].reply_to, "david@homeawaygear.com");
       assert.equal(messages[0].subject, "An invitation for Seaside Rentals");
