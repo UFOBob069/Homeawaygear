@@ -7,7 +7,8 @@ import {
   invitationPayload,
   makeInvitation,
   type MailPreview,
-} from "./recruitment";
+} from "./invite-email";
+import { invitationCopy } from "./recruitment";
 import type { TransactionSql } from "postgres";
 
 const mailerReady = () =>
@@ -57,14 +58,24 @@ async function recipient(tx: TransactionSql, id: string) {
     );
   return p;
 }
-async function message(tx: TransactionSql, id: string): Promise<MailPreview> {
+async function message(
+  tx: TransactionSql,
+  id: string,
+  contact: string,
+  resend = false,
+) {
   const [row] =
-    await tx`select p.email,p.optout,p.unsubscribed_at,o.state,o.subject,o.intro,i.expires,i.code_hash
+    await tx`select p.email,p.business,p.city,p.contact,p.optout,p.unsubscribed_at,o.state,o.subject,o.intro,o.sent_at,o.signup_at,i.expires,i.code_hash
  from hag.outreach o join hag.prospects p on p.id=o.prospect join hag.invites i on i.code_hash=o.code_hash and i.email=p.email
- where o.id=${id} and not i.canceled and i.expires>now() and i.redeemed is null and i.used_at is null for update of i,o`;
-  if (!row || row.unsubscribed_at)
+ where o.id=${id} and o.prospect=${contact} and not i.canceled and i.expires>now() and i.redeemed is null and i.used_at is null for update of i,o`;
+  if (!row || row.unsubscribed_at || row.signup_at)
     throw new RequestError(
       "This code is no longer available. Refresh the list.",
+      409,
+    );
+  if ((row.state === "sent") !== resend || (resend && !row.sent_at))
+    throw new RequestError(
+      "Invitation status changed. Refresh the list before sending.",
       409,
     );
   if (!mailerReady())
@@ -75,21 +86,36 @@ async function message(tx: TransactionSql, id: string): Promise<MailPreview> {
       "Revoke this draft code and generate a new invitation.",
       409,
     );
+  const recipient = {
+    business: row.business,
+    contact: row.contact,
+    city: row.city,
+  };
+  // A fresh resend uses the current template and contact details, even for old invites.
+  const copy = resend
+    ? invitationCopy(recipient)
+    : { subject: row.subject, intro: row.intro };
   const mail = makeInvitation({
+    ...recipient,
+    ...copy,
     id,
     code,
-    subject: row.subject,
-    intro: row.intro,
     email: row.email,
     expires: row.expires,
     optout: row.optout,
     address: process.env.HAG_RECRUITING_ADDRESS!,
   });
-  return {
+  // Bind a confirmation to the last successful delivery. A stale preview can
+  // never authorize an additional delivery, even when the body is identical.
+  const previous = row.sent_at ? new Date(row.sent_at).toISOString() : null;
+  const preview: MailPreview = {
     ...mail,
     id,
-    fingerprint: digest(JSON.stringify(invitationPayload(mail))),
+    resend,
+    fingerprint: digest(JSON.stringify([previous, invitationPayload(mail)])),
   };
+  const key = "recruit-" + id + (previous ? "-resend-" + previous : "");
+  return { preview, key, copy };
 }
 export async function draft(
   actor: string,
@@ -115,7 +141,13 @@ export async function draft(
         409,
       );
     await tx`update hag.prospects set updated_at=now() where id=${contact}`;
-    return message(tx, id);
+    return (await message(tx, id, contact)).preview;
+  });
+}
+export async function previewResend(contact: string, id: string) {
+  return sqlDB().begin(async (tx) => {
+    await recipient(tx, contact);
+    return (await message(tx, id, contact, true)).preview;
   });
 }
 export async function dispatch(
@@ -123,11 +155,12 @@ export async function dispatch(
   contact: string,
   id: string,
   fingerprint: string,
+  resend = false,
 ) {
   const db = sqlDB();
-  const mail = await db.begin(async (tx) => {
+  const { preview: mail, key } = await db.begin(async (tx) => {
     await recipient(tx, contact);
-    const preview = await message(tx, id);
+    const { preview, key, copy } = await message(tx, id, contact, resend);
     if (preview.fingerprint !== fingerprint)
       throw new RequestError(
         "The message changed. Review the latest preview first.",
@@ -135,21 +168,19 @@ export async function dispatch(
       );
     // Retry an ambiguous network result only inside Resend’s idempotency window.
     const lock =
-      await tx`update hag.outreach set state='sending',first_attempt=coalesce(first_attempt,now()),actor=${actor}
-    where id=${id} and prospect=${contact} and (state='draft' or (state in ('failed','uncertain','sending') and (state<>'sending' or first_attempt<now()-interval '1 minute') and first_attempt>now()-interval '23 hours'))
+      await tx`update hag.outreach set state='sending',first_attempt=case when state='sent' then now() else coalesce(first_attempt,now()) end,actor=${actor},subject=${copy.subject},intro=${copy.intro}
+    where id=${id} and prospect=${contact} and ((state='sent' and ${resend}) or state='draft' or (state in ('failed','uncertain','sending') and (state<>'sending' or first_attempt<now()-interval '1 minute') and first_attempt>now()-interval '23 hours'))
     returning id`;
     if (!lock.length)
       throw new RequestError(
         "Already sent or outside the safe retry window. Check Resend before trying again.",
         409,
       );
-    return preview;
+    return { preview, key };
   });
-  const { state, providerId } = await submitEmail(
-    "recruit-" + id,
-    invitationPayload(mail),
-  );
-  await db`update hag.outreach set state=${state},provider_id=${providerId},sent_at=case when ${state}::text='sent' then now() else null end where id=${id} and state<>'sent'`;
+  const { state, providerId } = await submitEmail(key, invitationPayload(mail));
+  const [result] =
+    await db`update hag.outreach set state=${state},provider_id=${providerId},sent_at=case when ${state}::text='sent' then clock_timestamp() else sent_at end where id=${id} and state='sending' returning sent_at`;
   if (state !== "sent")
     throw new RequestError(
       state === "failed"
@@ -157,7 +188,7 @@ export async function dispatch(
         : "Delivery is unconfirmed. Check Resend before retrying the same invitation.",
       503,
     );
-  return { sent: true };
+  return { sent: true, sent_at: result?.sent_at };
 }
 export async function attributeSignup(
   uid: string,
@@ -168,7 +199,7 @@ export async function attributeSignup(
   const db = sqlDB();
   await db`update hag.outreach o set signup_uid=${uid},signup_at=now() from hag.prospects p,hag.invites i,hag.members m
  where o.id=${ref} and o.prospect=p.id and o.code_hash=i.code_hash and o.code_hash=${digest(code.toUpperCase())} and p.email=${email}
- and m.id=${uid} and m.email=p.email and m.joined_at>=o.first_attempt and o.state in ('sent','sending','uncertain') and o.signup_uid is null`;
+ and m.id=${uid} and m.email=p.email and m.joined_at>=least(o.first_attempt,o.sent_at) and (o.sent_at is not null or o.state in ('sending','uncertain')) and o.signup_uid is null`;
 }
 export async function optOut(token: string) {
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(token))

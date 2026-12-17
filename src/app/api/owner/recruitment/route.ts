@@ -2,7 +2,7 @@ import { z } from "zod";
 import { admin, quota } from "@/lib/launch";
 import { id, RequestError, route } from "@/lib/api";
 import { key, sqlDB } from "@/lib/pg";
-import { pipeline, draft, dispatch } from "@/lib/outreach";
+import { pipeline, draft, dispatch, previewResend } from "@/lib/outreach";
 
 const line = z
   .string()
@@ -14,6 +14,12 @@ const fields = {
   email: z.email().max(254).toLowerCase(),
   contact: line,
   city: line,
+};
+const confirmation = {
+  contact: id,
+  id,
+  fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+  confirmed: z.literal(true),
 };
 const input = z.discriminatedUnion("action", [
   z.object({
@@ -36,17 +42,13 @@ const input = z.discriminatedUnion("action", [
       .string()
       .trim()
       .min(1)
-      .max(180)
+      .max(280)
       .regex(/^[^\r\n]+$/),
     intro: z.string().trim().min(1).max(1500),
   }),
-  z.object({
-    action: z.literal("send"),
-    contact: id,
-    id,
-    fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-    confirmed: z.literal(true),
-  }),
+  z.object({ action: z.literal("preview-resend"), contact: id, id }),
+  z.object({ action: z.literal("send"), ...confirmation }),
+  z.object({ action: z.literal("resend"), ...confirmation }),
 ]);
 export const GET = route(async (req) => {
   await admin(req);
@@ -58,9 +60,17 @@ export const POST = route(async (req) => {
     data = input.parse(await req.json());
   if (data.action === "draft")
     return draft(actor, data.contact, data.subject, data.intro);
-  if (data.action === "send") {
+  if (data.action === "preview-resend")
+    return previewResend(data.contact, data.id);
+  if (data.action === "send" || data.action === "resend") {
     await quota("recruit-send-" + actor, 90, 60);
-    return dispatch(actor, data.contact, data.id, data.fingerprint);
+    return dispatch(
+      actor,
+      data.contact,
+      data.id,
+      data.fingerprint,
+      data.action === "resend",
+    );
   }
   if (data.action === "import") {
     const inserted =

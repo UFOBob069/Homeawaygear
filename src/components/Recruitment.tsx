@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   ArrowRight,
   UserPlus,
@@ -19,8 +19,10 @@ import {
   contactHeader,
   requestLink,
   type Prospect,
-  type MailPreview,
+  canResend,
 } from "@/lib/recruitment";
+
+import type { MailPreview } from "@/lib/invite-email";
 
 const call = (body?: object) =>
   hostRequest("owner/recruitment", body, body ? "POST" : "GET");
@@ -50,6 +52,8 @@ export default function Recruitment({
 }) {
   const [data, set] = useState<{ rows: Prospect[]; configured: boolean }>(),
     [busy, wait] = useState(false),
+    [sending, setSending] = useState(false),
+    [mode, view] = useState<"Email" | "Mobile" | "Plain text">("Email"),
     [error, err] = useState(""),
     [query, search] = useState(""),
     [filter, select] = useState("Everyone");
@@ -59,9 +63,11 @@ export default function Recruitment({
   const [person, pick] = useState<Prospect>(),
     [preview, review] = useState<MailPreview>(),
     [allowed, allow] = useState(false);
+  const generation = useRef(0);
   const load = useCallback(async () => {
+    const requested = ++generation.current;
     const result = await call();
-    set(result);
+    if (requested === generation.current) set(result);
     return result.rows as Prospect[];
   }, []);
   useEffect(() => {
@@ -95,8 +101,60 @@ export default function Recruitment({
   function compose(p: Prospect) {
     pick(p);
     review(undefined);
+    view("Email");
     err("");
     open("compose");
+  }
+  function resend(p: Prospect) {
+    void run(async () => {
+      const mail = await call({
+        action: "preview-resend",
+        contact: p.id,
+        id: p.outreach_id,
+      });
+      pick(p);
+      review(mail);
+      view("Email");
+      open("preview");
+    });
+  }
+  async function send(p: Prospect, mail: MailPreview) {
+    setSending(true);
+    try {
+      const result = await call({
+        action: mail.resend ? "resend" : "send",
+        id: mail.id,
+        contact: p.id,
+        fingerprint: mail.fingerprint,
+        confirmed: true,
+      });
+      // Discard in-flight draft loads. Show the confirmed send immediately,
+      // even if refreshing the rest of the list takes longer or fails.
+      ++generation.current;
+      set(
+        (current) =>
+          current && {
+            ...current,
+            rows: current.rows.map((row) =>
+              row.id !== p.id
+                ? row
+                : {
+                    ...row,
+                    state: "sent" as const,
+                    sent_at: result.sent_at || new Date().toISOString(),
+                    outreach_id: mail.id,
+                    active_code: true,
+                  },
+            ),
+          },
+      );
+      open("success");
+      void load().catch(() =>
+        toast.error("Sent. Refresh to get the latest contact details."),
+      );
+    } finally {
+      setSending(false);
+    }
   }
   const rows = data?.rows || [];
   const now = new Date(),
@@ -126,7 +184,10 @@ export default function Recruitment({
         .includes(query.toLowerCase().trim()),
   );
   const retry =
-    person?.state && person.state !== "draft" && !!person.active_code;
+    person?.state &&
+    person.state !== "sent" &&
+    person.state !== "draft" &&
+    !!person.active_code;
   const initial = person && invitationCopy(person);
   const issue = error && (
     <p role="alert" className="notice">
@@ -138,7 +199,10 @@ export default function Recruitment({
       <div className="crmTitle">
         <div>
           <h2>Recruit suppliers</h2>
-          <p>Send a personal invitation with a private 90-day offer.</p>
+          <p>
+            Each code is valid for 30 days. The 90-day free trial starts at
+            checkout.
+          </p>
         </div>
         <div className="crmTools">
           <button
@@ -237,6 +301,15 @@ export default function Recruitment({
                     Email
                   </button>
                 )}
+                {canResend(p) && (
+                  <button
+                    className="crmLight"
+                    disabled={busy || !data.configured}
+                    onClick={() => resend(p)}
+                  >
+                    <Mail size={16} /> Resend invite
+                  </button>
+                )}
                 {eligible(p) && (
                   <button
                     disabled={!data.configured}
@@ -288,7 +361,12 @@ export default function Recruitment({
         </>
       )}
       {panel && (
-        <Modal key={panel} label="Supplier recruitment" onClose={close}>
+        <Modal
+          key={panel}
+          label="Supplier recruitment"
+          wide={panel === "preview"}
+          onClose={close}
+        >
           <div className="pad formFields crmPanel" key={panel}>
             {panel === "import" && (
               <>
@@ -575,13 +653,15 @@ export default function Recruitment({
                         outreach_id: mail.id,
                       });
                       open("preview");
-                      await load();
+                      void load().catch(() =>
+                        toast.error("Refresh to see the latest draft."),
+                      );
                     });
                   }}
                 >
                   <p className="crmHelp">
-                    90 days free on any plan. The supplier chooses Starter, Plus
-                    or Unlimited and monthly or annual billing at checkout.
+                    Redeem within 30 days of issue. The supplier gets 90 days
+                    free on any plan starting at checkout.
                   </p>
                   <label>
                     Subject
@@ -589,9 +669,14 @@ export default function Recruitment({
                       name="subject"
                       required
                       readOnly={!!retry}
-                      maxLength={180}
+                      maxLength={280}
                       defaultValue={
-                        person.active_code ? person.subject : initial.subject
+                        person.active_code &&
+                        (retry ||
+                          person.subject !==
+                            "An invitation for " + person.business)
+                          ? person.subject
+                          : initial.subject
                       }
                     />
                   </label>
@@ -604,18 +689,24 @@ export default function Recruitment({
                       rows={8}
                       maxLength={1500}
                       defaultValue={
-                        person.active_code ? person.intro : initial.intro
+                        person.active_code &&
+                        (retry ||
+                          !person.intro?.includes(
+                            "the founder of HomeAwayGear. We help travelers",
+                          ))
+                          ? person.intro
+                          : initial.intro
                       }
                     />
                   </label>
                   <p>
                     {retry
                       ? "Check the original send in Resend first. A retry uses the same message and code."
-                      : "Preview adds a single-use code valid for 30 days, a signup link, renewal terms, your business address and an unsubscribe link."}
+                      : "The preview includes the private code, signup link, pricing, business address and unsubscribe link. Nothing is sent until you confirm."}
                   </p>
                   <button className="action" disabled={busy}>
                     {busy
-                      ? "Preparing…"
+                      ? "Preparing preview…"
                       : person.active_code
                         ? "Preview email"
                         : "Generate code & preview"}
@@ -625,7 +716,11 @@ export default function Recruitment({
             )}
             {panel === "preview" && preview && person && (
               <>
-                <h2>Review invitation</h2>
+                <h2>
+                  {preview.resend
+                    ? "Review before resending"
+                    : "Review invitation"}
+                </h2>
                 <p>
                   From {preview.from}
                   <br />
@@ -634,32 +729,61 @@ export default function Recruitment({
                   Replies go to {preview.reply}
                 </p>
                 <strong>{preview.subject}</strong>
-                <pre>{preview.text}</pre>
+                <div className="inviteTerms">
+                  <strong>90 days free from checkout</strong>
+                  <span>
+                    Redeem within 30 days of issue, by {preview.redeemBy}.
+                  </span>
+                  {preview.resend && (
+                    <span>
+                      This sends another email with the same code, signup link
+                      and deadline.
+                    </span>
+                  )}
+                </div>
+                <div
+                  role="group"
+                  aria-label="Preview format"
+                  className="inviteModes"
+                >
+                  {(["Email", "Mobile", "Plain text"] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      aria-pressed={mode === tab}
+                      onClick={() => view(tab)}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+                {mode === "Plain text" ? (
+                  <pre>{preview.text}</pre>
+                ) : (
+                  <iframe
+                    title="Supplier invitation preview"
+                    sandbox=""
+                    referrerPolicy="no-referrer"
+                    className={
+                      mode === "Mobile" ? "inviteFrame phone" : "inviteFrame"
+                    }
+                    srcDoc={preview.html}
+                  />
+                )}
                 <button
                   className="action"
                   disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      await call({
-                        action: "send",
-                        id: preview.id,
-                        contact: person.id,
-                        fingerprint: preview.fingerprint,
-                        confirmed: true,
-                      });
-                      open("success");
-                      await load();
-                    })
-                  }
+                  onClick={() => run(() => send(person, preview))}
                 >
                   <Mail size={18} />
-                  {busy
+                  {sending
                     ? "Sending…"
-                    : retry
-                      ? "Retry same invitation"
-                      : "Send to " + preview.to}
+                    : preview.resend
+                      ? "Resend to " + preview.to
+                      : retry
+                        ? "Retry same invitation"
+                        : "Send to " + preview.to}
                 </button>
-                {!retry && (
+                {!retry && !preview.resend && (
                   <button
                     disabled={busy}
                     className="textLink"
@@ -673,7 +797,9 @@ export default function Recruitment({
             {panel === "success" && (
               <>
                 <Check color="var(--teal)" />
-                <h2>Invitation sent</h2>
+                <h2>
+                  {preview?.resend ? "Invitation resent" : "Invitation sent"}
+                </h2>
                 <p>
                   Resend accepted your email for {person?.business}. You’ll see
                   their signup here when they join through the link.

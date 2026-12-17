@@ -1,0 +1,40 @@
+Hi {{first_name}},
+
+I'm David, the founder of HomeAwayGear. I'd love to invite {{business_name}} to be listed on our site for travelers visiting {{city}}.
+
+WHAT IS HOMEAWAYGEAR?
+
+It's a directory where travelers find local suppliers who rent out travel gear. They message you, and you set the price, arrange pickup or delivery, and get paid directly. We take 0% commission.
+
+Suppliers on HomeAwayGear include:
+- Baby gear rentals: strollers, cribs, car seats
+- Beach gear rentals: chairs, umbrellas, coolers
+- Bikes, kayaks & outdoor gear: plus ski, mobility, camera and event gear
+
+WHAT IT COSTS
+
+0% commission. Keep every dollar of your rental income.
+
+Starter    up to 5 gear types     $5/month or $50/year
+Plus       up to 15 gear types    $10/month or $100/year
+Unlimited  unlimited gear types   $20/month or $200/year
+
+Your invitation: 90 days free on the plan you choose, with your private code. A card is required to start, and you can cancel anytime before the trial ends.
+
+SEE HOW IT WORKS:
+{{invite_url}}
+
+Your code {{promo_code}} is applied automatically. Redeem it by {{redeem_by}}.
+
+If you'd like help getting set up, just reply to this email.
+
+David
+HomeAwayGear
+
+--
+After your free trial, your plan renews at the price of the plan you pick, from $5/month. Cancel anytime in Billing.
+
+HomeAwayGear is operated by Eagan Digital LLC, {{business_address}}.
+
+You're receiving this because we invited your business to list on HomeAwayGear.
+Unsubscribe: {{unsubscribe_url}}

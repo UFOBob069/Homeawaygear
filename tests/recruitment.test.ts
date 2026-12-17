@@ -15,11 +15,13 @@ import { key, sqlDB } from "../src/lib/pg";
 import { getAdminAuth } from "../src/lib/firebase-admin";
 import {
   invitationCopy,
-  invitationPayload,
-  makeInvitation,
+  canResend,
   stage,
   type Prospect,
 } from "../src/lib/recruitment";
+import { makeInvitation, invitationPayload } from "../src/lib/invite-email";
+import { readFileSync } from "node:fs";
+import { plans } from "../src/lib/plans";
 import { seasonLabel, publicWebsite, inSeason } from "../src/lib/shop";
 import { itemSchema } from "../src/lib/item-schema";
 import { samples } from "../src/lib/samples";
@@ -83,6 +85,9 @@ const url = process.env.HAG_DATABASE_URL,
     process.env.FIREBASE_ADMIN_PROJECT_ID?.startsWith("demo-");
 test("the owner sample uses the invitation sender with an inert link, escaped copy and no redemption", () => {
   const details = {
+    contact: "Sarah",
+    business: "Seaside Rentals",
+    city: "Miami",
     ...invitationCopy({
       contact: "Sarah",
       business: "Seaside Rentals",
@@ -96,11 +101,14 @@ test("the owner sample uses the invitation sender with an inert link, escaped co
     payload = invitationPayload(mail);
   assert.deepEqual(payload.to, [details.email]);
   assert.ok(payload.text.includes("\n\nDavid\nHomeAwayGear\n"));
-  assert.ok(payload.html.includes("David<br>HomeAwayGear<br>"));
+  assert.ok(payload.html.includes("<strong>David</strong><br>"));
   assert.doesNotMatch(payload.text + payload.html, /David Eagan/i);
   assert.match(payload.text, /Eagan Digital LLC/);
-  assert.equal(payload.subject, "[Test] An invitation for Seaside Rentals");
-  assert.match(payload.text, /Hi Sarah,\n\nI’m David/);
+  assert.equal(
+    payload.subject,
+    "[Test] Sarah, an invitation for Seaside Rentals",
+  );
+  assert.match(payload.text, /Hi Sarah,\n\nI'm David/);
   assert.ok(
     payload.text.includes("visiting Miami") &&
       payload.text.includes("90 days") &&
@@ -118,9 +126,97 @@ test("the owner sample uses the invitation sender with an inert link, escaped co
     address: "<script>",
   });
   assert.ok(
-    !escaped.html.includes("<img") &&
+    !escaped.html.includes("<img src=x>") &&
       !escaped.html.includes("<script>") &&
       escaped.html.includes("&amp; friends!"),
+  );
+});
+test("both templates use the same personal link, deadline, sender, art and plan prices", () => {
+  const p = {
+    contact: "David Test",
+    business: "Sail & Sun <Rentals>",
+    city: "Austin",
+  };
+  const info = {
+    ...p,
+    ...invitationCopy(p),
+    email: "example@example.com",
+    address: "Test office",
+    code: "HAG-ABCABC123456",
+    id: "a".repeat(32),
+    optout: "12345678-1234-1234-1234-123456789abc",
+    expires: "2027-01-16T18:55:00Z",
+  };
+  const m = makeInvitation(info);
+  assert.equal(m.subject, "David, an invitation for Sail & Sun <Rentals>");
+  assert.ok(
+    m.html.includes(
+      "See how it works: list your gear, keep 100% of rental income, and try any plan free for 90 days.",
+    ),
+  );
+  assert.ok(
+    m.html.includes("Hi David,") &&
+      m.html.includes("<strong>Sail &amp; Sun &lt;Rentals&gt;</strong>"),
+  );
+  assert.equal(m.redeemBy, "Sat, Jan 16, 2027");
+  assert.ok(
+    m.text.startsWith("Hi David,\n\n") &&
+      m.text.includes("Sail & Sun <Rentals>"),
+  );
+  for (const body of [m.text, m.html]) {
+    assert.ok(
+      body.includes(m.redeemBy) &&
+        body.includes(m.unsubscribe) &&
+        body.includes(info.code),
+    );
+    assert.doesNotMatch(
+      body,
+      /{{|David from HomeAwayGear|Subject: |Preheader: /,
+    );
+    for (const plan of Object.values(plans)) {
+      assert.ok(
+        body.includes(plan.title) &&
+          body.includes("$" + plan.price + "/month") &&
+          body.includes("$" + plan.annual + "/year"),
+      );
+    }
+  }
+  assert.ok(m.url.endsWith("#promo=" + info.code + "&ref=" + info.id));
+  assert.equal(m.html.split(m.url.replaceAll("&", "&amp;")).length - 1, 3);
+  assert.equal(m.text.split(m.url).length - 1, 1);
+  for (const file of [
+    "logo",
+    "invite-hero",
+    "icon-beach",
+    "icon-baby",
+    "icon-bike",
+  ]) {
+    assert.ok(
+      m.html.includes(
+        'src="https://www.homeawaygear.com/email/' + file + '.png"',
+      ),
+    );
+    assert.equal(
+      readFileSync("public/email/" + file + ".png").readUInt32BE(),
+      0x89504e47,
+    );
+  }
+  const missing = { ...p, contact: "", city: "" };
+  const fallback = makeInvitation({
+    ...info,
+    ...missing,
+    ...invitationCopy(missing),
+  });
+  assert.ok(
+    fallback.text.includes("Hi there,") &&
+      fallback.html.includes("visiting your area."),
+  );
+  assert.equal(fallback.subject, "An invitation for " + p.business);
+  assert.ok(
+    makeInvitation({
+      ...info,
+      intro: "Hi $& {{invite_url}} <i>",
+    }).html.includes("Hi $&amp; {{invite_url}} &lt;i&gt;"),
   );
 });
 test(
@@ -138,6 +234,8 @@ test(
       auth_time: Date.now() / 1000,
     };
     t.mock.method(getAdminAuth(), "verifyIdToken", async () => identity);
+    const keys: string[] = [];
+    let timeout = false;
     const messages: {
       text: string;
       html: string;
@@ -152,7 +250,9 @@ test(
       "fetch",
       async (address: string, options: RequestInit) => {
         assert.equal(address, "https://api.resend.com/emails");
+        keys.push(new Headers(options.headers).get("Idempotency-Key")!);
         messages.push(JSON.parse(String(options.body)));
+        if (timeout) throw Error("simulated timeout");
         return Response.json({ id: "mock" });
       },
     );
@@ -231,10 +331,10 @@ test(
       assert.ok(
         mail.text.includes(mail.code) &&
           mail.text.includes("Example office") &&
-          mail.text.includes("free on any plan") &&
-          mail.text.includes("Starter $5/month or $50/year") &&
-          mail.text.includes("Plus $10/month or $100/year") &&
-          mail.text.includes("Unlimited $20/month or $200/year") &&
+          mail.text.includes("90 days free on the plan you choose") &&
+          mail.text.includes("$5/month or $50/year") &&
+          mail.text.includes("$10/month or $100/year") &&
+          mail.text.includes("$20/month or $200/year") &&
           mail.text.includes("&ref=" + mail.id),
       );
       assert.equal(messages.length, 0);
@@ -264,13 +364,66 @@ test(
         "David at HomeAwayGear <david@notify.homeawaygear.com>",
       );
       assert.equal(messages[0].reply_to, "david@homeawaygear.com");
-      assert.equal(messages[0].subject, "An invitation for Seaside Rentals");
+      assert.equal(
+        messages[0].subject,
+        "Max, an invitation for Seaside Rentals",
+      );
+      assert.equal(
+        messages[0].headers["List-Unsubscribe-Post"],
+        "List-Unsubscribe=One-Click",
+      );
       assert.ok(messages[0].html.includes(mail.url.replaceAll("&", "&amp;")));
       assert.ok(
         messages[0].html.includes(mail.unsubscribe) &&
           messages[0].html.includes("Hi Max, welcome!"),
       );
-      assert.equal(stage(await current()), "Sent");
+      const delivered = await current();
+      assert.equal(stage(delivered), "Sent");
+      assert.ok(delivered.sent_at && canResend(delivered));
+      const again = { action: "preview-resend", contact, id: mail.id };
+      const reminder = await (await manage(req(again))).json();
+      assert.equal(messages.length, 1);
+      assert.equal(reminder.resend, true);
+      assert.equal(reminder.url, mail.url);
+      assert.equal(reminder.unsubscribe, mail.unsubscribe);
+      assert.equal(reminder.redeemBy, mail.redeemBy);
+      assert.equal(reminder.subject, "Max, an invitation for Seaside Rentals");
+      assert.equal(
+        (await manage(req({ ...send, action: "resend" }))).status,
+        409,
+      );
+      const resend = {
+        ...send,
+        action: "resend",
+        fingerprint: reminder.fingerprint,
+      };
+      const both = await Promise.all([
+        manage(req(resend)),
+        manage(req(resend)),
+      ]);
+      assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+      assert.equal(messages.length, 2);
+      assert.notEqual(keys[0], keys[1]);
+      assert.equal(messages[1].html, reminder.html);
+      assert.equal((await manage(req(resend))).status, 409);
+      const latest = await (await manage(req(again))).json();
+      timeout = true;
+      assert.equal(
+        (await manage(req({ ...resend, fingerprint: latest.fingerprint })))
+          .status,
+        503,
+      );
+      const interrupted = await current();
+      assert.ok(interrupted.sent_at && !canResend(interrupted));
+      timeout = false;
+      const retry = await (await manage(req(write))).json();
+      assert.equal(
+        (await manage(req({ ...send, fingerprint: retry.fingerprint }))).status,
+        200,
+      );
+      assert.deepEqual(messages[2], messages[3]);
+      assert.equal(keys[2], keys[3]);
+      assert.notEqual(keys[1], keys[2]);
       identity.email = email;
       assert.equal((await manage(req(write))).status, 403);
       const join = { action: "join", version, ref: mail.id, code: mail.code };
@@ -281,6 +434,8 @@ test(
       assert.equal((await launch(req(join))).status, 200);
       identity.email = owner;
       assert.equal(stage(await current()), "Signed up via email");
+      assert.equal((await manage(req(again))).status, 409);
+      assert.ok(!canResend(await current()));
       const token = mail.unsubscribe.split("/").pop();
       assert.equal(page().status, 200);
       assert.ok(!(await current()).unsubscribed_at);
