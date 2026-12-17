@@ -1,0 +1,219 @@
+.composeGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(285px, 1fr);
+  align-items: start;
+  gap: 24px;
+  overflow-wrap: anywhere;
+}
+.composeCard,
+.composeAside > div {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 24px;
+  min-width: 0;
+}
+.composeCard {
+  box-shadow: 0 8px 25px #163b4608;
+}
+.noteIntro,
+.noteButtons,
+.composeAside h3,
+.noteButtons button,
+.noteConsent {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.noteIntro {
+  align-items: flex-start;
+  gap: 13px;
+}
+.noteIntro > span {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  flex: none;
+  background: #e6f6f3;
+  color: #006d65;
+  border-radius: 14px;
+}
+.composeCard h3 {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.noteIntro p,
+.noteHint,
+.noteFooter,
+.composeAside p,
+.notePreview > p:first-child,
+.noteSuccess p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin-top: 4px;
+}
+.ownerPage .composeCard form {
+  max-width: none;
+  margin: 22px 0 0;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.composeCard textarea {
+  resize: vertical;
+  min-height: 155px;
+  line-height: 1.6;
+}
+.composeCard input[readonly] {
+  background: #f5f7f7;
+}
+.composeCard .noteHint {
+  margin-top: -10px;
+  font-size: 13px;
+}
+.noteButtons {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.noteButtons button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.composeCard .noteConsent {
+  display: flex;
+  align-items: flex-start;
+  line-height: 1.45;
+  font-weight: 550;
+}
+.composeCard .noteConsent input {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  accent-color: #006d65;
+}
+.notePreview {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.notePreview h3 {
+  margin: 8px 0 18px;
+}
+.noteBody,
+.noteFooter {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.noteFooter {
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 22px;
+}
+.composeAside {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.composeAside > div {
+  padding: 20px;
+}
+.composeAside .senderBox {
+  background: #edf8f6;
+  border-color: transparent;
+}
+.composeAside h3 {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+.senderBox h4 {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.senderBox p {
+  color: #355660;
+}
+.noteSource .noteBody {
+  max-height: 220px;
+  overflow: auto;
+  color: var(--ink);
+}
+.sendHistory ul {
+  margin-top: 15px;
+  max-height: 390px;
+  overflow: auto;
+}
+.sendHistory li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.sendHistory li div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sendHistory li span {
+  border-radius: 20px;
+  padding: 3px 9px;
+  background: #fff1df;
+  color: #814210;
+  font-weight: 700;
+}
+.sendHistory li span[data-state="sent"] {
+  background: #e6f6f3;
+  color: #006d65;
+}
+.noteSuccess {
+  padding: 28px 0;
+  text-align: center;
+}
+.noteSuccess > svg {
+  color: #006d65;
+  margin: 0 auto 16px;
+}
+.noteSuccess button {
+  margin-top: 22px;
+  align-items: center;
+}
+@media (max-width: 800px) {
+  .composeGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .composeCard,
+  .composeAside > div {
+    padding: 17px;
+    border-radius: 16px;
+  }
+  .notePreview {
+    padding: 14px;
+  }
+  .noteIntro > span {
+    width: 38px;
+    height: 38px;
+  }
+  .noteIntro {
+    gap: 10px;
+  }
+  .noteButtons .action {
+    padding: 12px 15px;
+  }
+}
+@media (max-width: 560px) {
+  .ownerPage nav a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.25;
+  }
+}

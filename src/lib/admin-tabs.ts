@@ -2,6 +2,7 @@ export const tabs = {
   suppliers: "Suppliers",
   recruitment: "Recruitment",
   requests: "Requests",
+  compose: "Compose email",
   "promo-codes": "Promo codes",
   inventory: "Inventory",
   activity: "Activity",

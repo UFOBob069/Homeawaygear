@@ -42,7 +42,13 @@ function eligible(p: Prospect) {
       (!!p.outreach_id && p.state !== "sent" && !p.canceled && !p.expired))
   );
 }
-export default function Recruitment({ refresh }: { refresh: object }) {
+export default function Recruitment({
+  refresh,
+  email,
+}: {
+  refresh: object;
+  email: (to: string) => void;
+}) {
   const [data, set] = useState<{ rows: Prospect[]; configured: boolean }>(),
     [busy, wait] = useState(false),
     [error, err] = useState(""),
@@ -227,6 +233,11 @@ export default function Recruitment({ refresh }: { refresh: object }) {
                 <button className="crmLight" onClick={() => edit(p)}>
                   {p.unsubscribed_at ? "View" : "Details"}
                 </button>
+                {p.permission && !p.unsubscribed_at && (
+                  <button className="crmLight" onClick={() => email(p.email)}>
+                    Email
+                  </button>
+                )}
                 {eligible(p) && (
                   <button
                     disabled={!data.configured}

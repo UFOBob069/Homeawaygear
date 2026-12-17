@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { tabs, adminTab, adminUrl } from "../src/lib/admin-tabs";
 
-test("all seven dashboard views survive login, refresh and direct navigation", () => {
+test("all dashboard views survive login, refresh and direct navigation", () => {
   assert.deepEqual(Object.values(tabs), [
     "Suppliers",
     "Recruitment",
     "Requests",
+    "Compose email",
     "Promo codes",
     "Inventory",
     "Activity",

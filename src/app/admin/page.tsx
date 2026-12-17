@@ -16,7 +16,10 @@ import { plans, planIds, type Plan } from "@/lib/plans";
 import { Logo } from "@/components/layout/Navbar";
 import Link from "next/link";
 import Recruitment from "@/components/Recruitment";
+import ComposeEmail, { type ComposeHandle } from "@/components/ComposeEmail";
+import { Mail, Reply } from "lucide-react";
 import "./recruitment.css";
+import "./compose.css";
 type Host = {
   id: string;
   name: string;
@@ -150,6 +153,7 @@ function Dashboard({
   current: keyof typeof tabs;
 }) {
   const tab = tabs[current];
+  const composer = useRef<ComposeHandle>(null);
   const request = useRef<AbortController | null>(null);
   const [data, set] = useState<Data>(),
     [error, err] = useState(""),
@@ -345,8 +349,20 @@ function Dashboard({
               ))}
             </section>
           )}
+          <ComposeEmail
+            ref={composer}
+            uid={user.uid}
+            active={current === "compose"}
+            members={data.members}
+            requests={data.requests}
+            refresh={data}
+          />
           {tab === "Recruitment" && (
-            <Recruitment key={user?.uid} refresh={data} />
+            <Recruitment
+              key={user.uid}
+              refresh={data}
+              email={(to) => composer.current?.start(to)}
+            />
           )}
           {(tab === "Suppliers" || tab === "Inventory") && (
             <label className="formFields">
@@ -389,7 +405,15 @@ function Dashboard({
                       .join(" / ") || "Unattributed"}
                   </small>
                 </div>
-                <div>
+                <div className="crmTools">
+                  <button
+                    type="button"
+                    className="crmLight"
+                    onClick={() => composer.current?.start(h.email)}
+                  >
+                    <Mail size={16} />
+                    Email
+                  </button>
                   {h.published && (
                     <Link className="textLink" href={"/p/" + h.slug}>
                       View store
@@ -444,18 +468,28 @@ function Dashboard({
                     </button>
                   )}
                 </div>
-                <button
-                  className="pill"
-                  disabled={busy}
-                  onClick={() =>
-                    load({
-                      action: r.resolved ? "reopen" : "resolve",
-                      id: r.id,
-                    })
-                  }
-                >
-                  {r.resolved ? "Reopen" : "Resolve"}
-                </button>
+                <div className="crmTools">
+                  <button
+                    type="button"
+                    className="crmLight"
+                    onClick={() => composer.current?.start(r.email, r)}
+                  >
+                    <Reply size={16} />
+                    Reply by email
+                  </button>
+                  <button
+                    className="pill"
+                    disabled={busy}
+                    onClick={() =>
+                      load({
+                        action: r.resolved ? "reopen" : "resolve",
+                        id: r.id,
+                      })
+                    }
+                  >
+                    {r.resolved ? "Reopen" : "Resolve"}
+                  </button>
+                </div>
               </article>
             ))}
           {tab === "Promo codes" && (

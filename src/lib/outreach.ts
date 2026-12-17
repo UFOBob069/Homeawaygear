@@ -1,5 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { RequestError } from "./api";
+import { submitEmail } from "./resend";
 import { digest, insertInvite } from "./launch";
 import { sqlDB } from "./pg";
 import {
@@ -148,30 +149,10 @@ export async function dispatch(
       );
     return preview;
   });
-  let providerId: string | null = null,
-    state = "uncertain";
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      signal: AbortSignal.timeout(10000),
-      headers: {
-        Authorization: "Bearer " + process.env.RESEND_API_KEY,
-        "Content-Type": "application/json",
-        "Idempotency-Key": "recruit-" + id,
-      },
-      body: JSON.stringify(invitationPayload(mail)),
-    });
-    if (response.ok) {
-      const result = await response.json();
-      if (typeof result.id === "string") {
-        providerId = result.id;
-        state = "sent";
-      }
-    } else if (response.status < 500 && response.status !== 409)
-      state = "failed";
-  } catch {
-    /* Timeouts may happen after acceptance. Preserve the same key for retry. */
-  }
+  const { state, providerId } = await submitEmail(
+    "recruit-" + id,
+    invitationPayload(mail),
+  );
   await db`update hag.outreach set state=${state},provider_id=${providerId},sent_at=case when ${state}::text='sent' then now() else null end where id=${id} and state<>'sent'`;
   if (state !== "sent")
     throw new RequestError(
