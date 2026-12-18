@@ -1,6 +1,14 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { RequestError } from "./api";
 import { submitEmail } from "./resend";
+import {
+  saveFollowUps,
+  scheduleFollowUps,
+  stopFollowUps,
+  claimFollowUp,
+  recordFollowUp,
+  reconcileFollowUps,
+} from "./follow-ups";
 import { digest, insertInvite } from "./launch";
 import { sqlDB } from "./pg";
 import {
@@ -35,11 +43,18 @@ export async function pipeline() {
   const rows =
     await db`select p.id,p.business,p.contact,p.email,p.city,p.notes,p.follow_up::text,p.permission,p.consent_at,p.unsubscribed_at,
  o.id as outreach_id,o.subject,o.intro,o.sent_at,o.signup_at,o.state,i.canceled,i.expires<=now() as expired,i.used_at,i.redeemed is not null as started,
+ f.enabled as "autoFollowUps",coalesce(f.jobs,'[]'::json) as "followUps",
  d.published,(d.paid and d.status='active') as paid,
  exists(select 1 from hag.members where email=p.email) as joined,
  exists(select 1 from hag.invites a where a.email=p.email and not a.canceled and (a.expires>now() or a.redeemed is not null)) as active_code
  from hag.prospects p left join lateral(select * from hag.outreach where prospect=p.id order by created_at desc limit 1)o on true
  left join hag.invites i on i.code_hash=o.code_hash
+ left join lateral (
+   select bool_or(m.state<>'off') as enabled,
+     json_agg(json_build_object('kind',m.kind,'state',m.state,'due',m.due,'completed',m.completed) order by m.kind)
+       filter (where m.state not in ('draft','off') and o.sent_at is not null) as jobs
+   from hag.mail m where m.id in ('invite-follow-up-1-'||o.id,'invite-follow-up-2-'||o.id)
+ ) f on true
  left join hag.directory d on d.id=coalesce(i.redeemed,o.signup_uid)
  order by p.updated_at desc`;
   return { rows, configured: mailerReady() };
@@ -63,17 +78,24 @@ async function message(
   id: string,
   contact: string,
   resend = false,
+  step?: 1 | 2,
 ) {
   const [row] =
-    await tx`select p.email,p.business,p.city,p.contact,p.optout,p.unsubscribed_at,o.state,o.subject,o.intro,o.sent_at,o.signup_at,i.expires,i.code_hash
+    await tx`select p.email,p.business,p.city,p.contact,p.optout,p.unsubscribed_at,o.state,o.subject,o.intro,o.sent_at,o.signup_at,o.signup_uid,i.expires,i.code_hash,
+ (i.expires at time zone 'America/Chicago')::date-(now() at time zone 'America/Chicago')::date as days_left,
+ exists(select 1 from hag.mail m where m.id='invite-follow-up-1-'||o.id and m.state='draft') as follow_ups
  from hag.outreach o join hag.prospects p on p.id=o.prospect join hag.invites i on i.code_hash=o.code_hash and i.email=p.email
  where o.id=${id} and o.prospect=${contact} and not i.canceled and i.expires>now() and i.redeemed is null and i.used_at is null for update of i,o`;
-  if (!row || row.unsubscribed_at || row.signup_at)
+  if (!row || row.unsubscribed_at || row.signup_at || row.signup_uid)
     throw new RequestError(
       "This code is no longer available. Refresh the list.",
       409,
     );
-  if ((row.state === "sent") !== resend || (resend && !row.sent_at))
+  if (
+    step
+      ? !row.sent_at
+      : (row.state === "sent") !== resend || (resend && !row.sent_at)
+  )
     throw new RequestError(
       "Invitation status changed. Refresh the list before sending.",
       409,
@@ -102,6 +124,7 @@ async function message(
     code,
     email: row.email,
     expires: row.expires,
+    followUp: step ? { step, daysLeft: row.days_left } : undefined,
     optout: row.optout,
     address: process.env.HAG_RECRUITING_ADDRESS!,
   });
@@ -112,7 +135,10 @@ async function message(
     ...mail,
     id,
     resend,
-    fingerprint: digest(JSON.stringify([previous, invitationPayload(mail)])),
+    followUps: row.follow_ups,
+    fingerprint: digest(
+      JSON.stringify([previous, row.follow_ups, invitationPayload(mail)]),
+    ),
   };
   const key = "recruit-" + id + (previous ? "-resend-" + previous : "");
   return { preview, key, copy };
@@ -122,6 +148,7 @@ export async function draft(
   contact: string,
   subject: string,
   intro: string,
+  followUps = true,
 ) {
   return sqlDB().begin(async (tx) => {
     const p = await recipient(tx, contact);
@@ -140,6 +167,8 @@ export async function draft(
         "This invitation has already been sent or used.",
         409,
       );
+    if (id !== last?.id || last.state === "draft")
+      await saveFollowUps(tx, id, followUps);
     await tx`update hag.prospects set updated_at=now() where id=${contact}`;
     return (await message(tx, id, contact)).preview;
   });
@@ -179,8 +208,13 @@ export async function dispatch(
     return { preview, key };
   });
   const { state, providerId } = await submitEmail(key, invitationPayload(mail));
-  const [result] =
-    await db`update hag.outreach set state=${state},provider_id=${providerId},sent_at=case when ${state}::text='sent' then clock_timestamp() else sent_at end where id=${id} and state='sending' returning sent_at`;
+  const result = await db.begin(async (tx) => {
+    const [accepted] =
+      await tx`update hag.outreach set state=${state},provider_id=${providerId},sent_at=case when ${state}::text='sent' then clock_timestamp() else sent_at end where id=${id} and state='sending' returning sent_at`;
+    if (accepted && state === "sent" && mail.followUps)
+      await scheduleFollowUps(tx, id);
+    return accepted;
+  });
   if (state !== "sent")
     throw new RequestError(
       state === "failed"
@@ -189,6 +223,52 @@ export async function dispatch(
       503,
     );
   return { sent: true, sent_at: result?.sent_at };
+}
+// Claim one delivery at a time so a timeout cannot strand a batch. Recheck
+// consent, membership and the original invitation just before submission.
+export async function flushFollowUps(deadline = Date.now() + 40000) {
+  if (!mailerReady()) return 0;
+  await reconcileFollowUps();
+  const db = sqlDB();
+  let processed = 0;
+  while (Date.now() < deadline && processed < 100) {
+    const job = await claimFollowUp();
+    if (!job) break;
+    processed++;
+    const step = job.kind === "invite-follow-up-1" ? 1 : 2;
+    let payload;
+    try {
+      payload = await db.begin(async (tx) => {
+        const [invitation] =
+          await tx`select prospect from hag.outreach where id=${job.recipient_id}`;
+        if (!invitation) return null;
+        await recipient(tx, invitation.prospect);
+        const { preview } = await message(
+          tx,
+          job.recipient_id,
+          invitation.prospect,
+          false,
+          step,
+        );
+        return invitationPayload(preview);
+      });
+    } catch (e) {
+      await recordFollowUp(
+        job.id,
+        e instanceof RequestError && e.status === 409 ? "canceled" : "failed",
+      );
+      continue;
+    }
+    if (!payload) {
+      await recordFollowUp(job.id, "canceled");
+      continue;
+    }
+    const result = await submitEmail(job.id, payload);
+    await recordFollowUp(job.id, result.state);
+    // Leave headroom for other traffic on the shared sending account.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  return processed;
 }
 export async function attributeSignup(
   uid: string,
@@ -206,5 +286,6 @@ export async function optOut(token: string) {
     return false;
   const rows =
     await sqlDB()`update hag.prospects set unsubscribed_at=coalesce(unsubscribed_at,now()),follow_up=null where optout=${token}::uuid returning id`;
+  if (rows.length) await stopFollowUps(sqlDB(), { contact: rows[0].id });
   return !!rows.length;
 }

@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { User } from "firebase/auth";
+import { followUpLabel, type FollowUp } from "@/lib/recruitment";
 import { tabs, adminTab, adminUrl } from "@/lib/admin-tabs";
 import toast from "react-hot-toast";
 import { useAuth } from "@/lib/hooks";
@@ -65,6 +66,7 @@ type Data = {
     resolved: boolean;
     created_at: string;
   }[];
+  followUps: (FollowUp & { id: string; business: string; email: string })[];
   mail: {
     id: string;
     email: string;
@@ -256,6 +258,9 @@ function Dashboard({
       request.current = null;
     };
   }, [load]);
+  useEffect(() => {
+    if (tab === "Delivery") void load();
+  }, [tab, load]);
   const all = data?.members || [],
     paid = all.filter((h) => h.paid);
   const hosts = all.filter((h) =>
@@ -665,8 +670,8 @@ function Dashboard({
           {tab === "Delivery" && (
             <>
               <p>
-                Pending or failed email submissions. A provider acceptance does
-                not confirm inbox delivery.
+                Pending or failed account emails. The daily job also processes
+                supplier follow-ups.
               </p>
               <button
                 className="textLink"
@@ -713,8 +718,31 @@ function Dashboard({
                 : "No gear listings yet."}
             </p>
           )}
-          {tab === "Delivery" && !data.mail.length && (
-            <p className="notice">No pending or failed emails.</p>
+          {tab === "Delivery" && (
+            <>
+              {!data.mail.length && (
+                <p className="notice">No pending or failed account emails.</p>
+              )}
+              <h2>Supplier follow-ups</h2>
+              <p>
+                Dates are shown in Central time. Sent means Resend accepted the
+                email.
+              </p>
+              {!data.followUps?.length && (
+                <p className="notice">No automatic follow-ups yet.</p>
+              )}
+              {data.followUps?.map((job) => (
+                <article key={job.id}>
+                  <div>
+                    <strong>{job.business}</strong>
+                    <p>{job.email}</p>
+                  </div>
+                  <p className="crmFollowUp" data-state={job.state}>
+                    {followUpLabel(job)}
+                  </p>
+                </article>
+              ))}
+            </>
           )}
         </>
       )}

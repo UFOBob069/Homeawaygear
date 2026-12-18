@@ -3,7 +3,33 @@ export const invitationSender =
 export const replyAddress = "david@homeawaygear.com";
 export const requestLink = "https://www.homeawaygear.com/invite";
 export const contactHeader = "business,email,contact,city";
+export type FollowUp = {
+  kind: "invite-follow-up-1" | "invite-follow-up-2";
+  state:
+    | "scheduled"
+    | "sent"
+    | "failed"
+    | "uncertain"
+    | "sending"
+    | "skipped"
+    | "canceled";
+  due: string;
+  completed: string | null;
+};
+export function followUpLabel(job: FollowUp) {
+  const number = job.kind === "invite-follow-up-1" ? 1 : 2;
+  const state = job.state === "uncertain" ? "check delivery" : job.state;
+  const date = new Date(job.completed || job.due).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "America/Chicago",
+  });
+  return "Follow-up " + number + " · " + state + " · " + date;
+}
 export type Prospect = {
+  followUps?: FollowUp[];
+  autoFollowUps?: boolean | null;
   id: string;
   email: string;
   business: string;

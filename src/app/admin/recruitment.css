@@ -242,3 +242,37 @@
     padding-inline: 12px;
   }
 }
+
+.formFields .crmAuto {
+  padding: 14px;
+  border-radius: 16px;
+  background: #eff9f7;
+  cursor: pointer;
+  gap: 12px;
+}
+.crmAuto input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  accent-color: #006d65;
+}
+.crmAuto small {
+  display: block;
+  color: #40575d;
+  line-height: 1.5;
+  margin-top: 3px;
+}
+.crmState:has(.crmFollowUp) {
+  flex-basis: 265px;
+}
+.crmFollowUp {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #475b64;
+}
+.crmFollowUp[data-state="sent"] {
+  color: #006c63;
+}
+.crmFollowUp[data-state="failed"],
+.crmFollowUp[data-state="uncertain"] {
+  color: #a43a12;
+}

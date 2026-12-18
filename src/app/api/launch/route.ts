@@ -9,6 +9,7 @@ import {
 } from "@/lib/launch";
 import { findHost, sqlDB } from "@/lib/pg";
 import { queueNow } from "@/lib/mail";
+import { stopFollowUps } from "@/lib/follow-ups";
 import { attributeSignup } from "@/lib/outreach";
 import { planIds } from "@/lib/plans";
 import { version } from "@/lib/policies";
@@ -53,6 +54,10 @@ export const POST = route(async (req) => {
       await db`insert into hag.members(id,email,version,agreed_at,source,campaign,medium,verified,updates) values(${uid},${email},${version},now(),${body.source || null},${body.campaign || null},${body.medium || null},${user.email_verified ? email : null},${!!body.updates}) on conflict(id) do nothing returning id`;
     if (!created.length && body.action === "consent")
       await db`update hag.members set version=${version},agreed_at=now(),email=${email},updates=${!!body.updates} where id=${uid}`;
+    if (created.length || body.action === "consent")
+      await stopFollowUps(db, { email }).catch(() =>
+        console.warn("Follow-up cancellation deferred to delivery check"),
+      );
     if (body.ref && body.code)
       await attributeSignup(uid, email, body.ref, body.code).catch(() =>
         console.warn("Referral attribution deferred"),

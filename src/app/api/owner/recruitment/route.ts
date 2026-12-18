@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stopFollowUps } from "@/lib/follow-ups";
 import { admin, quota } from "@/lib/launch";
 import { id, RequestError, route } from "@/lib/api";
 import { key, sqlDB } from "@/lib/pg";
@@ -45,6 +46,7 @@ const input = z.discriminatedUnion("action", [
       .max(280)
       .regex(/^[^\r\n]+$/),
     intro: z.string().trim().min(1).max(1500),
+    followUps: z.boolean().default(true),
   }),
   z.object({ action: z.literal("preview-resend"), contact: id, id }),
   z.object({ action: z.literal("send"), ...confirmation }),
@@ -59,7 +61,7 @@ export const POST = route(async (req) => {
     db = sqlDB(),
     data = input.parse(await req.json());
   if (data.action === "draft")
-    return draft(actor, data.contact, data.subject, data.intro);
+    return draft(actor, data.contact, data.subject, data.intro, data.followUps);
   if (data.action === "preview-resend")
     return previewResend(data.contact, data.id);
   if (data.action === "send" || data.action === "resend") {
@@ -81,6 +83,7 @@ export const POST = route(async (req) => {
   }
   if (data.action === "suppress") {
     await db`update hag.prospects set unsubscribed_at=coalesce(unsubscribed_at,now()),follow_up=null,updated_at=now(),actor=${actor} where id=${data.id}`;
+    await stopFollowUps(db, { contact: data.id });
     return { saved: true };
   }
   const permission = data.permission || null;

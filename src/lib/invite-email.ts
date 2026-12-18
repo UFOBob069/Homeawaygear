@@ -46,6 +46,7 @@ type Invitation = Recipient & {
         id: string;
         optout: string;
         expires: string | Date;
+        followUp?: { step: 1 | 2; daysLeft: number };
       }
     | { sample: true }
   );
@@ -62,11 +63,28 @@ export function makeInvitation(data: Invitation) {
   const unsubscribe = data.sample
     ? ""
     : site + "/api/unsubscribe/" + data.optout;
-  const subject = (data.sample ? "[Test] " : "") + data.subject;
+  const reminder = !data.sample && data.followUp;
+  const remaining = reminder && reminder.daysLeft;
+  const subject = reminder
+    ? reminder.step === 1
+      ? "A quick follow-up for " + data.business
+      : remaining === 0
+        ? "Your HomeAwayGear invitation expires today"
+        : remaining +
+          " " +
+          (remaining === 1 ? "day" : "days") +
+          " left to use your 90-day trial code"
+    : (data.sample ? "[Test] " : "") + data.subject;
   const redeemBy = data.sample ? "" : date.format(new Date(data.expires));
   const fields: Record<string, string> = {
     subject,
-    preheader,
+    preheader: reminder
+      ? reminder.step === 1
+        ? "Try any plan free for 90 days and keep 100% of your rental income."
+        : "Use your existing invitation by " +
+          redeemBy +
+          ". Your 90 days start at checkout."
+      : preheader,
     first_name: data.contact.trim().split(/\s+/)[0] || "there",
     business_name: data.business,
     city: data.city.trim() || "your area",
@@ -84,8 +102,32 @@ export function makeInvitation(data: Invitation) {
   };
   let html = htmlSource,
     text = textSource;
-  // Leave the supplied typography intact unless the sender edited the opening.
-  if (data.intro !== invitationCopy(data).intro) {
+  if (reminder) {
+    // Keep the original brand header, CTA, code, signature and opt-out footer.
+    const note =
+      reminder.step === 1
+        ? "Would you like travelers visiting {{city}} to find {{business_name}}? You can start with one listing. Travelers contact you directly and you keep 100% of your rental income."
+        : "Your invitation for {{business_name}} expires on {{redeem_by}}. You can still use your original code to try any plan free for 90 days.";
+    const terms =
+      reminder.step === 1
+        ? "Your first 90 days are free on any plan. A card is required at checkout. Cancel in Billing before the trial ends to avoid a charge."
+        : "Your 90 days start at checkout, even if you redeem your code on the last day. A card is required. Cancel in Billing before the trial ends to avoid a charge.";
+    html = html.replace(
+      /<!-- Opener -->[\s\S]*?<!-- CTA -->/,
+      '<tr><td class="px" style="padding:22px 40px 0;font:16px/25px Arial,Helvetica,sans-serif;color:#122f3a;overflow-wrap:anywhere;">' +
+        '<p style="margin:0 0 14px;">Hi {{first_name}},</p>' +
+        '<p style="margin:0 0 14px;">' +
+        note +
+        "</p>" +
+        '<p style="margin:0;padding:14px;background:#eaf6f4;border-radius:12px;">' +
+        terms +
+        "</p></td></tr>",
+    );
+    text = text.replace(
+      /^Hi [\s\S]*?(?=SEE HOW IT WORKS:)/,
+      "Hi {{first_name}},\n\n" + note + "\n\n" + terms + "\n\n",
+    );
+  } else if (data.intro !== invitationCopy(data).intro) {
     html = html.replace(/Hi {{first_name}},[\s\S]*?{{city}}\./, "{{intro}}");
     text = text.replace(/Hi {{first_name}},[\s\S]*?{{city}}\./, "{{intro}}");
   }
@@ -112,7 +154,7 @@ export function makeInvitation(data: Invitation) {
   return {
     from: invitationSender,
     subject,
-    preheader,
+    preheader: fields.preheader,
     text: fill(text, false),
     html: fill(html, true),
     redeemBy,
@@ -128,6 +170,7 @@ export type MailPreview = ReturnType<typeof makeInvitation> & {
   id: string;
   fingerprint: string;
   resend: boolean;
+  followUps: boolean;
 };
 
 export function invitationPayload(mail: ReturnType<typeof makeInvitation>) {

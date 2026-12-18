@@ -20,6 +20,7 @@ import {
   requestLink,
   type Prospect,
   canResend,
+  followUpLabel,
 } from "@/lib/recruitment";
 
 import type { MailPreview } from "@/lib/invite-email";
@@ -285,10 +286,22 @@ export default function Recruitment({
                 <strong>{stage(p)}</strong>
                 {p.published && <span> · Live</span>}
                 {p.sent_at && <p>Sent {date(p.sent_at)}</p>}
+                {p.sent_at && p.autoFollowUps === false && (
+                  <p>Automatic follow-ups off</p>
+                )}
+                {p.followUps?.map((job) => (
+                  <p
+                    className="crmFollowUp"
+                    key={job.kind}
+                    data-state={job.state}
+                  >
+                    {followUpLabel(job)}
+                  </p>
+                ))}
                 {p.signup_at && <p>Joined {date(p.signup_at)} via invite</p>}
                 {p.follow_up && !p.joined && (
                   <p className={due(p) ? "due" : ""}>
-                    Follow up {date(p.follow_up + "T12:00")}
+                    Personal reminder {date(p.follow_up + "T12:00")}
                   </p>
                 )}
               </div>
@@ -512,7 +525,7 @@ export default function Recruitment({
                       </label>
                     </div>
                     <label>
-                      Follow up on
+                      Personal reminder date (no email)
                       <input
                         type="date"
                         name="followUp"
@@ -643,11 +656,14 @@ export default function Recruitment({
                         contact: person.id,
                         subject: form.get("subject"),
                         intro: form.get("intro"),
+                        followUps: form.has("followUps"),
                       });
                       review(mail);
                       pick({
                         ...person,
-                        ...Object.fromEntries(form),
+                        subject: String(form.get("subject")),
+                        intro: String(form.get("intro")),
+                        autoFollowUps: mail.followUps,
                         active_code: true,
                         state: retry ? person.state : "draft",
                         outreach_id: mail.id,
@@ -699,6 +715,24 @@ export default function Recruitment({
                       }
                     />
                   </label>
+                  {!retry && (
+                    <label className="crmConsent crmAuto">
+                      <input
+                        type="checkbox"
+                        name="followUps"
+                        defaultChecked={
+                          !person.active_code || person.autoFollowUps !== false
+                        }
+                      />
+                      <span>
+                        <b>Send two automatic follow-ups</b>
+                        <small>
+                          On days 10 and 20 after this invite. They stop if the
+                          supplier signs up, starts a trial or opts out.
+                        </small>
+                      </span>
+                    </label>
+                  )}
                   <p>
                     {retry
                       ? "Check the original send in Resend first. A retry uses the same message and code."
@@ -734,10 +768,17 @@ export default function Recruitment({
                   <span>
                     Redeem within 30 days of issue, by {preview.redeemBy}.
                   </span>
+                  {!preview.resend && (
+                    <span>
+                      {preview.followUps
+                        ? "Follow-ups on days 10 and 20 if the code is still valid."
+                        : "Automatic follow-ups off."}
+                    </span>
+                  )}
                   {preview.resend && (
                     <span>
                       This sends another email with the same code, signup link
-                      and deadline.
+                      and deadline. Follow-up dates stay the same.
                     </span>
                   )}
                 </div>

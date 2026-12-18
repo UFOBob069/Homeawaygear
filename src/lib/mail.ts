@@ -184,7 +184,7 @@ async function deliver(job: {
 export async function flush(uid?: string) {
   const db = sqlDB();
   const jobs =
-    await db`update hag.mail m set state='sending', attempts=attempts+1,due=now()+interval '15 minutes' where m.id in (select id from hag.mail where state in ('scheduled','sending') and due<=now() ${uid ? db`and recipient_id=${uid}` : db``} order by due limit 30 for update skip locked) returning *`;
+    await db`update hag.mail m set state='sending', attempts=attempts+1,due=now()+interval '15 minutes' where m.id in (select id from hag.mail where kind not in ('invite-follow-up-1','invite-follow-up-2') and state in ('scheduled','sending') and due<=now() ${uid ? db`and recipient_id=${uid}` : db``} order by due limit 30 for update skip locked) returning *`;
   for (let i = 0; i < jobs.length; i += 3)
     await Promise.all(
       jobs.slice(i, i + 3).map(async (j) => {

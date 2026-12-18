@@ -10,7 +10,7 @@ export default function Privacy() {
   return (
     <Policy
       title="Privacy Policy"
-      effective="December 17, 2026"
+      effective="December 18, 2026"
       intro="Eagan Digital LLC operates HomeAwayGear and handles the information described here. You can browse the directory without creating an account."
       sections={[
         [
@@ -20,7 +20,7 @@ export default function Privacy() {
         ],
         [
           "Direct emails and supplier invitations",
-          "An administrator may email you to respond to your request or follow up with your permission. We use Resend for delivery. Our admin activity log records the address, time and sending status. You can unsubscribe from personal notes and supplier invitations using the email link. Account notices and traveler inquiries are separate.",
+          "An administrator may email you to respond to your request or follow up with your permission. A supplier invitation may include up to two automated reminders, on days 10 and 20. They stop if you sign up, start a trial or unsubscribe. We use Resend for delivery. Our admin activity log records the address, time and sending status. You can unsubscribe from personal notes and supplier invitations using the email link. Account notices and traveler inquiries are separate.",
           "We store supplier contact details, consent records, outreach notes and follow-up dates. We use an invitation identifier and promo code to match signups, trial starts and subscriptions to invitations. You can unsubscribe using the link in the email or by contacting us. We keep a record of opt-outs to prevent future recruitment emails.",
         ],
         [

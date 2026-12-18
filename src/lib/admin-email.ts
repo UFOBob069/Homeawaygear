@@ -3,6 +3,7 @@ import { z } from "zod";
 import { RequestError } from "./api";
 import { sqlDB, key } from "./pg";
 import { invitationSender, replyAddress } from "./recruitment";
+import { stopFollowUps } from "./follow-ups";
 import { submitEmail } from "./resend";
 
 const fields = {
@@ -164,5 +165,6 @@ export async function stopNotes(token: string) {
     where id=${token} and action in ('note:sent','note:uncertain','note:sending')
     on conflict(email) do update set unsubscribed_at=coalesce(prospects.unsubscribed_at,now()),follow_up=null
     returning id`;
+  if (rows.length) await stopFollowUps(sqlDB(), { contact: rows[0].id });
   return !!rows.length;
 }

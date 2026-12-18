@@ -93,8 +93,8 @@ export function RequestInvitation() {
       />
       <label className="inviteCheck">
         <input type="checkbox" name="consent" value="yes" required /> Email me a
-        HomeAwayGear supplier invitation and promotional offer. I can
-        unsubscribe anytime.
+        HomeAwayGear supplier invitation, a promotional offer and up to two
+        reminders. I can unsubscribe anytime.
       </label>
       {error && <p role="alert">{error}</p>}
       <button className="action" disabled={busy}>
